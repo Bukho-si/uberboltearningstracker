@@ -1,13 +1,22 @@
 import { useState, useMemo } from "react";
-import { DollarSign, TrendingUp, Calendar, ChevronLeft, ChevronRight, Car } from "lucide-react";
+import { TrendingUp, Calendar, ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote } from "lucide-react";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
+interface DayData {
+  target: number;
+  gross: number;
+  fuel: number;
+  foodData: number;
+}
+
+const emptyDay = (): DayData => ({ target: 0, gross: 0, fuel: 0, foodData: 0 });
+const emptyWeek = (): DayData[] => Array.from({ length: 7 }, emptyDay);
+
 function getWeekStart(date: Date): Date {
   const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - day);
+  d.setDate(d.getDate() - d.getDay());
   d.setHours(0, 0, 0, 0);
   return d;
 }
@@ -20,12 +29,17 @@ function getWeekKey(weekStart: Date): string {
   return weekStart.toISOString().split("T")[0];
 }
 
+function netEarning(d: DayData): number {
+  return d.gross - d.fuel - d.foodData;
+}
+
 export default function WeeklyTracker() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [earningsMap, setEarningsMap] = useState<Record<string, number[]>>({});
+  const [dataMap, setDataMap] = useState<Record<string, DayData[]>>({});
+  const [expandedDay, setExpandedDay] = useState<number | null>(null);
 
   const weekKey = getWeekKey(currentWeekStart);
-  const earnings = earningsMap[weekKey] || [0, 0, 0, 0, 0, 0, 0];
+  const weekData = dataMap[weekKey] || emptyWeek();
 
   const weekDates = useMemo(() => {
     return DAYS.map((_, i) => {
@@ -37,17 +51,19 @@ export default function WeeklyTracker() {
 
   const weekEndDate = weekDates[6];
 
-  const total = earnings.reduce((a, b) => a + b, 0);
-  const activeDays = earnings.filter((e) => e > 0).length;
-  const average = activeDays > 0 ? total / activeDays : 0;
-  const bestDay = Math.max(...earnings);
-  const bestDayIndex = earnings.indexOf(bestDay);
+  const totalGross = weekData.reduce((a, d) => a + d.gross, 0);
+  const totalFuel = weekData.reduce((a, d) => a + d.fuel, 0);
+  const totalFoodData = weekData.reduce((a, d) => a + d.foodData, 0);
+  const totalNet = totalGross - totalFuel - totalFoodData;
+  const totalTarget = weekData.reduce((a, d) => a + d.target, 0);
+  const activeDays = weekData.filter((d) => d.gross > 0).length;
 
-  function setDayEarning(dayIndex: number, value: number) {
-    setEarningsMap((prev) => {
-      const current = prev[weekKey] || [0, 0, 0, 0, 0, 0, 0];
-      const updated = [...current];
-      updated[dayIndex] = value;
+  function updateField(dayIndex: number, field: keyof DayData, value: number) {
+    setDataMap((prev) => {
+      const current = prev[weekKey] || emptyWeek();
+      const updated = current.map((d, i) =>
+        i === dayIndex ? { ...d, [field]: value } : d
+      );
       return { ...prev, [weekKey]: updated };
     });
   }
@@ -58,6 +74,7 @@ export default function WeeklyTracker() {
       d.setDate(d.getDate() + direction * 7);
       return d;
     });
+    setExpandedDay(null);
   }
 
   const isCurrentWeek = getWeekKey(getWeekStart(new Date())) === weekKey;
@@ -101,74 +118,147 @@ export default function WeeklyTracker() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-3">
-          <StatCard icon={<DollarSign className="h-4 w-4" />} label="Total" value={`$${total.toFixed(2)}`} highlight />
-          <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Avg/Day" value={`$${average.toFixed(2)}`} />
-          <StatCard
-            icon={<Calendar className="h-4 w-4" />}
-            label="Best Day"
-            value={bestDay > 0 ? SHORT_DAYS[bestDayIndex] : "—"}
-            sub={bestDay > 0 ? `$${bestDay.toFixed(2)}` : undefined}
-          />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatCard label="Gross" value={`R ${totalGross.toFixed(2)}`} />
+          <StatCard label="Fuel" value={`R ${totalFuel.toFixed(2)}`} />
+          <StatCard label="Food & Data" value={`R ${totalFoodData.toFixed(2)}`} />
+          <StatCard label="Net Earnings" value={`R ${totalNet.toFixed(2)}`} highlight positive={totalNet >= 0} />
         </div>
+
+        {/* Target vs Actual */}
+        {totalTarget > 0 && (
+          <div className="rounded-2xl bg-card p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Target Progress</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                R {totalGross.toFixed(0)} / R {totalTarget.toFixed(0)}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-secondary overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  totalGross >= totalTarget ? "bg-primary" : "bg-accent"
+                }`}
+                style={{ width: `${Math.min((totalGross / totalTarget) * 100, 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Weekly Table */}
         <div className="rounded-2xl bg-card overflow-hidden">
           <div className="p-4 pb-2">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Daily Earnings</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Daily Breakdown</h2>
           </div>
           <div className="divide-y divide-border">
             {DAYS.map((day, i) => {
-              const isToday =
-                weekDates[i].toDateString() === new Date().toDateString();
+              const isToday = weekDates[i].toDateString() === new Date().toDateString();
+              const isExpanded = expandedDay === i;
+              const d = weekData[i];
+              const net = netEarning(d);
+              const hasData = d.gross > 0 || d.fuel > 0 || d.foodData > 0 || d.target > 0;
+
               return (
-                <div
-                  key={day}
-                  className={`flex items-center justify-between px-4 py-3 transition-colors ${
-                    isToday ? "bg-primary/5" : "hover:bg-secondary/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold font-mono ${
-                        isToday
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground"
-                      }`}
-                    >
-                      {SHORT_DAYS[i]}
-                    </span>
-                    <div>
-                      <p className="text-sm font-medium">{day}</p>
-                      <p className="text-xs text-muted-foreground">{formatDate(weekDates[i])}</p>
+                <div key={day}>
+                  {/* Day Header Row */}
+                  <button
+                    onClick={() => setExpandedDay(isExpanded ? null : i)}
+                    className={`flex w-full items-center justify-between px-4 py-3 transition-colors text-left ${
+                      isToday ? "bg-primary/5" : "hover:bg-secondary/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold font-mono ${
+                          isToday
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-secondary text-secondary-foreground"
+                        }`}
+                      >
+                        {SHORT_DAYS[i]}
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium">{day}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(weekDates[i])}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                      $
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={earnings[i] || ""}
-                      onChange={(e) => setDayEarning(i, parseFloat(e.target.value) || 0)}
-                      placeholder="0.00"
-                      className="w-28 rounded-lg border border-border bg-background py-2 pl-7 pr-3 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
-                    />
-                  </div>
+                    <div className="text-right">
+                      {hasData ? (
+                        <>
+                          <p className={`font-mono text-sm font-semibold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
+                            R {net.toFixed(2)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">net</p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Tap to add</p>
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Expanded Fields */}
+                  {isExpanded && (
+                    <div className="bg-secondary/30 px-4 py-4 space-y-3">
+                      <InputRow
+                        icon={<Target className="h-3.5 w-3.5" />}
+                        label="Daily Target"
+                        value={d.target}
+                        onChange={(v) => updateField(i, "target", v)}
+                      />
+                      <InputRow
+                        icon={<Banknote className="h-3.5 w-3.5" />}
+                        label="Actual Gross Earnings"
+                        value={d.gross}
+                        onChange={(v) => updateField(i, "gross", v)}
+                      />
+                      <InputRow
+                        icon={<Fuel className="h-3.5 w-3.5" />}
+                        label="Fuel"
+                        value={d.fuel}
+                        onChange={(v) => updateField(i, "fuel", v)}
+                      />
+                      <InputRow
+                        icon={<Utensils className="h-3.5 w-3.5" />}
+                        label="Food & Data"
+                        value={d.foodData}
+                        onChange={(v) => updateField(i, "foodData", v)}
+                      />
+                      {/* Day Net */}
+                      <div className="flex items-center justify-between pt-2 border-t border-border">
+                        <span className="text-xs font-semibold text-muted-foreground">Net Earnings</span>
+                        <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
+                          R {net.toFixed(2)}
+                        </span>
+                      </div>
+                      {d.target > 0 && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">vs Target</span>
+                          <span className={`font-mono text-xs font-medium ${d.gross >= d.target ? "text-primary" : "text-destructive"}`}>
+                            {d.gross >= d.target ? "+" : ""}R {(d.gross - d.target).toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
-          {/* Total Row */}
-          <div className="flex items-center justify-between border-t border-primary/20 bg-primary/5 px-4 py-4">
-            <span className="text-sm font-bold text-primary">Week Total</span>
-            <span className="font-mono text-lg font-bold text-primary">${total.toFixed(2)}</span>
+          {/* Totals Row */}
+          <div className="border-t border-primary/20 bg-primary/5 px-4 py-4 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-primary">Week Net Total</span>
+              <span className="font-mono text-lg font-bold text-primary">R {totalNet.toFixed(2)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Gross: R {totalGross.toFixed(2)}</span>
+              <span className="text-xs text-muted-foreground">
+                Expenses: R {(totalFuel + totalFoodData).toFixed(2)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Footer */}
         <p className="text-center text-xs text-muted-foreground">
           {activeDays} of 7 days logged
         </p>
@@ -177,25 +267,56 @@ export default function WeeklyTracker() {
   );
 }
 
-function StatCard({
+function InputRow({
   icon,
   label,
   value,
-  sub,
-  highlight,
+  onChange,
 }: {
   icon: React.ReactNode;
   label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2 text-muted-foreground">
+        {icon}
+        <span className="text-xs font-medium">{label}</span>
+      </div>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={value || ""}
+          onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+          placeholder="0.00"
+          className="w-28 rounded-lg border border-border bg-background py-2 pl-7 pr-3 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
+        />
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  highlight,
+  positive,
+}: {
+  label: string;
   value: string;
-  sub?: string;
   highlight?: boolean;
+  positive?: boolean;
 }) {
   return (
     <div className={`rounded-2xl p-4 ${highlight ? "bg-primary/10 border border-primary/20" : "bg-card"}`}>
-      <div className={`mb-2 ${highlight ? "text-primary" : "text-muted-foreground"}`}>{icon}</div>
-      <p className={`font-mono text-lg font-bold ${highlight ? "text-primary" : "text-foreground"}`}>{value}</p>
+      <p className={`font-mono text-base font-bold ${highlight ? (positive ? "text-primary" : "text-destructive") : "text-foreground"}`}>
+        {value}
+      </p>
       <p className="text-xs text-muted-foreground">{label}</p>
-      {sub && <p className="mt-0.5 font-mono text-xs text-muted-foreground">{sub}</p>}
     </div>
   );
 }
