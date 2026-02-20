@@ -117,33 +117,30 @@ export default function WeeklyTracker() {
           </button>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label="Gross" value={`R ${totalGross.toFixed(2)}`} />
-          <StatCard label="Fuel" value={`R ${totalFuel.toFixed(2)}`} />
-          <StatCard label="Food & Data" value={`R ${totalFoodData.toFixed(2)}`} />
-          <StatCard label="Net Earnings" value={`R ${totalNet.toFixed(2)}`} highlight positive={totalNet >= 0} />
-        </div>
-
-        {/* Target vs Actual */}
-        {totalTarget > 0 && (
-          <div className="rounded-2xl bg-card p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Target Progress</span>
-              <span className="font-mono text-xs text-muted-foreground">
-                R {totalGross.toFixed(0)} / R {totalTarget.toFixed(0)}
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-secondary overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  totalGross >= totalTarget ? "bg-primary" : "bg-accent"
-                }`}
-                style={{ width: `${Math.min((totalGross / totalTarget) * 100, 100)}%` }}
-              />
-            </div>
+        {/* Weekly Summary Card */}
+        <div className="rounded-2xl bg-card p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Weekly Summary</h2>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+            <SummaryItem label="Gross Target" value={totalTarget} />
+            <SummaryItem label="Actual Gross" value={totalGross} />
+            <SummaryItem label="Total Expenses" value={totalFuel + totalFoodData} negative />
+            <SummaryItem label="Net Profit" value={totalNet} highlight positive={totalNet >= 0} />
           </div>
-        )}
+
+          {/* Progress Bars */}
+          <div className="space-y-3 pt-2 border-t border-border">
+            <ProgressRow
+              label="Gross Progress"
+              current={totalGross}
+              target={totalTarget}
+            />
+            <ProgressRow
+              label="Profit Progress"
+              current={totalNet}
+              target={totalTarget > 0 ? totalTarget - (totalFuel + totalFoodData) : 0}
+            />
+          </div>
+        </div>
 
         {/* Weekly Table */}
         <div className="rounded-2xl bg-card overflow-hidden">
@@ -340,6 +337,72 @@ function TotalRow({ label, value, negative }: { label: string; value: number; ne
       <span className={`font-mono text-sm font-medium ${negative ? "text-destructive" : "text-foreground"}`}>
         R {value.toFixed(2)}
       </span>
+    </div>
+  );
+}
+
+function SummaryItem({
+  label,
+  value,
+  negative,
+  highlight,
+  positive,
+}: {
+  label: string;
+  value: number;
+  negative?: boolean;
+  highlight?: boolean;
+  positive?: boolean;
+}) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p
+        className={`font-mono text-sm font-bold ${
+          highlight
+            ? positive
+              ? "text-primary"
+              : "text-destructive"
+            : negative
+            ? "text-destructive"
+            : "text-foreground"
+        }`}
+      >
+        R {value.toFixed(2)}
+      </p>
+    </div>
+  );
+}
+
+function ProgressRow({
+  label,
+  current,
+  target,
+}: {
+  label: string;
+  current: number;
+  target: number;
+}) {
+  const pct = target > 0 ? Math.min((current / target) * 100, 150) : 0;
+  const displayPct = target > 0 ? (current / target) * 100 : 0;
+  const met = current >= target && target > 0;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <span className={`font-mono text-xs font-semibold ${met ? "text-primary" : "text-foreground"}`}>
+          {target > 0 ? `${displayPct.toFixed(0)}%` : "—"}
+        </span>
+      </div>
+      <div className="h-2 rounded-full bg-secondary overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all duration-500 ${
+            met ? "bg-primary" : "bg-accent"
+          }`}
+          style={{ width: `${Math.min(pct, 100)}%` }}
+        />
+      </div>
     </div>
   );
 }
