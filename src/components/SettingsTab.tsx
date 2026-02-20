@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown } from "lucide-react";
+import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus } from "lucide-react";
 import type { AppSettings, Driver, VehicleType } from "@/lib/models";
 import { GIG_TYPES, VEHICLE_TYPES } from "@/lib/models";
-import { loadSettings, saveSettings, loadDriver, saveDriver, loadWeeks, createBackup } from "@/lib/store";
+import { loadSettings, saveSettings, loadDriver, saveDriver, loadWeeks, createBackup, isSignedUp } from "@/lib/store";
 import { toast } from "sonner";
 
 export default function SettingsTab() {
@@ -76,6 +76,8 @@ export default function SettingsTab() {
 
   return (
     <div className="space-y-5">
+      {/* Driver Profile (Cloud) */}
+      <DriverProfileSection />
       {/* Driver Profile */}
       <Section title="Driver Profile">
         <div className="flex items-center justify-between py-3">
@@ -221,6 +223,81 @@ function CurrencyRow({ label, currency, value, onChange, description }: { label:
           placeholder="0.00"
           className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
       </div>
+    </div>
+  );
+}
+
+// ─── Driver Profile Section ───
+
+interface UserProfile {
+  full_name: string;
+  phone_number: string;
+  email: string;
+  platform: string;
+  vehicle_type: string;
+  city: string;
+  marketing_consent: boolean;
+}
+
+function getLocalProfile(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem("driver-app-user-profile");
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return null;
+}
+
+function DriverProfileSection() {
+  const signedUp = isSignedUp();
+  const profile = getLocalProfile();
+
+  if (!signedUp || !profile) {
+    return (
+      <Section title="Driver Profile">
+        <div className="py-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <UserPlus className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm font-medium">No profile yet</p>
+              <p className="text-xs text-muted-foreground">Create a free profile to secure your data</p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              // TODO: navigate to signup page
+              toast.info("Signup coming soon!");
+            }}
+            className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+          >
+            Create Free Profile
+          </button>
+        </div>
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="Driver Profile">
+      <ProfileRow icon={<User className="h-4 w-4" />} label="Full Name" value={profile.full_name} />
+      <ProfileRow icon={<Phone className="h-4 w-4" />} label="Phone" value={profile.phone_number} />
+      <ProfileRow icon={<Briefcase className="h-4 w-4" />} label="Platform" value={profile.platform} />
+      <ProfileRow icon={<Car className="h-4 w-4" />} label="Vehicle Type" value={profile.vehicle_type} />
+      <ProfileRow icon={<MapPin className="h-4 w-4" />} label="City" value={profile.city || "Not set"} muted={!profile.city} />
+      <ProfileRow icon={<Bell className="h-4 w-4" />} label="Marketing" value={profile.marketing_consent ? "Opted in" : "Opted out"} muted={!profile.marketing_consent} />
+    </Section>
+  );
+}
+
+function ProfileRow({ icon, label, value, muted }: { icon: React.ReactNode; label: string; value: string; muted?: boolean }) {
+  return (
+    <div className="flex items-center justify-between py-3">
+      <div className="flex items-center gap-3">
+        <span className="text-muted-foreground">{icon}</span>
+        <span className="text-sm font-medium">{label}</span>
+      </div>
+      <span className={`text-sm ${muted ? "text-muted-foreground" : "text-foreground"}`}>{value}</span>
     </div>
   );
 }
