@@ -1,24 +1,24 @@
 import { useState, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Target, Fuel, Utensils, Banknote, Plus, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi, UserCheck } from "lucide-react";
 import EarningsChart from "./EarningsChart";
-import {
-  DayData, totalExpenses, netEarning, emptyWeek,
-  STORAGE_KEY, loadData, getWeekStart, formatDate, getWeekKey,
-  DAYS, SHORT_DAYS, loadSettings
-} from "@/lib/earnings";
+import { DAYS, SHORT_DAYS } from "@/lib/models";
+import type { Day, Expenses, Week } from "@/lib/models";
+import { totalExpenses, netEarning, weekSummary, getWeekStart, getWeekKey, formatDate } from "@/lib/calculations";
+import { loadWeeks, saveWeeks, getWeek, loadSettings } from "@/lib/store";
 
 export default function DashboardTab() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [dataMap, setDataMap] = useState<Record<string, DayData[]>>(loadData);
+  const [weeks, setWeeks] = useState(loadWeeks);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const settings = loadSettings();
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataMap));
-  }, [dataMap]);
+    saveWeeks(weeks);
+  }, [weeks]);
 
   const weekKey = getWeekKey(currentWeekStart);
-  const weekData = dataMap[weekKey] || emptyWeek();
+  const week = getWeek(weeks, weekKey);
+  const weekData = week.days;
 
   const weekDates = useMemo(() => {
     return DAYS.map((_, i) => {
@@ -29,21 +29,26 @@ export default function DashboardTab() {
   }, [currentWeekStart]);
 
   const weekEndDate = weekDates[6];
+  const summary = weekSummary(week);
+  const effectiveTarget = summary.totalTarget || settings.weeklyTarget;
 
-  const totalGross = weekData.reduce((a, d) => a + d.gross, 0);
-  const totalPrivateTrips = weekData.reduce((a, d) => a + (d.privateTrips || 0), 0);
-  const totalExp = weekData.reduce((a, d) => a + totalExpenses(d), 0);
-  const totalNet = totalGross + totalPrivateTrips - totalExp;
-  const totalTarget = weekData.reduce((a, d) => a + d.target, 0) || settings.weeklyTarget;
-  const activeDays = weekData.filter((d) => d.gross > 0).length;
-
-  function updateField(dayIndex: number, field: keyof DayData, value: number) {
-    setDataMap((prev) => {
-      const current = prev[weekKey] || emptyWeek();
-      const updated = current.map((d, i) =>
+  function updateField(dayIndex: number, field: "target" | "gross" | "privateTrips", value: number) {
+    setWeeks((prev) => {
+      const w = getWeek(prev, weekKey);
+      const updatedDays = w.days.map((d, i) =>
         i === dayIndex ? { ...d, [field]: value } : d
       );
-      return { ...prev, [weekKey]: updated };
+      return { ...prev, [weekKey]: { ...w, days: updatedDays } };
+    });
+  }
+
+  function updateExpense(dayIndex: number, field: keyof Expenses, value: number) {
+    setWeeks((prev) => {
+      const w = getWeek(prev, weekKey);
+      const updatedDays = w.days.map((d, i) =>
+        i === dayIndex ? { ...d, expenses: { ...d.expenses, [field]: value } } : d
+      );
+      return { ...prev, [weekKey]: { ...w, days: updatedDays } };
     });
   }
 
@@ -94,14 +99,14 @@ export default function DashboardTab() {
       <div className="rounded-2xl bg-card p-4 space-y-4">
         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Weekly Summary</h2>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
-          <SummaryItem label="Gross Target" value={totalTarget} c={c} />
-          <SummaryItem label="Actual Gross" value={totalGross} c={c} />
-          <SummaryItem label="Total Expenses" value={totalExp} c={c} negative />
-          <SummaryItem label="Net Profit" value={totalNet} c={c} highlight positive={totalNet >= 0} />
+          <SummaryItem label="Gross Target" value={effectiveTarget} c={c} />
+          <SummaryItem label="Actual Gross" value={summary.totalGross} c={c} />
+          <SummaryItem label="Total Expenses" value={summary.totalExp} c={c} negative />
+          <SummaryItem label="Net Profit" value={summary.totalNet} c={c} highlight positive={summary.totalNet >= 0} />
         </div>
         <div className="space-y-3 pt-3 border-t border-border">
-          <ProgressRow label="Gross Progress" current={totalGross} target={totalTarget} />
-          <ProgressRow label="Profit Progress" current={totalNet} target={totalTarget > 0 ? totalTarget - totalExp : 0} />
+          <ProgressRow label="Gross Progress" current={summary.totalGross} target={effectiveTarget} />
+          <ProgressRow label="Profit Progress" current={summary.totalNet} target={effectiveTarget > 0 ? effectiveTarget - summary.totalExp : 0} />
         </div>
       </div>
 
@@ -119,7 +124,8 @@ export default function DashboardTab() {
             const isExpanded = expandedDay === i;
             const d = weekData[i];
             const net = netEarning(d);
-            const hasData = d.gross > 0 || totalExpenses(d) > 0 || d.target > 0;
+            const exp = totalExpenses(d.expenses);
+            const hasData = d.gross > 0 || exp > 0 || d.target > 0;
 
             return (
               <div key={day}>
@@ -152,11 +158,11 @@ export default function DashboardTab() {
                     <InputRow icon={<Target className="h-3.5 w-3.5" />} label="Daily Target" value={d.target || settings.dailyTarget} onChange={(v) => updateField(i, "target", v)} c={c} />
                     <InputRow icon={<Banknote className="h-3.5 w-3.5" />} label="Actual Gross" value={d.gross} onChange={(v) => updateField(i, "gross", v)} c={c} />
                     <InputRow icon={<UserCheck className="h-3.5 w-3.5" />} label="Private Trips" value={d.privateTrips} onChange={(v) => updateField(i, "privateTrips", v)} c={c} />
-                    <ExpenseSection d={d} dayIndex={i} updateField={updateField} c={c} />
+                    <ExpenseSection day={d} dayIndex={i} updateExpense={updateExpense} c={c} />
                     <div className="space-y-2 pt-2 border-t border-border">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-muted-foreground">Total Expenses</span>
-                        <span className="font-mono text-sm font-semibold text-destructive">{c} {totalExpenses(d).toFixed(2)}</span>
+                        <span className="font-mono text-sm font-semibold text-destructive">{c} {exp.toFixed(2)}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-muted-foreground">Net Profit</span>
@@ -172,18 +178,18 @@ export default function DashboardTab() {
         {/* Weekly Totals */}
         <div className="border-t border-primary/20 bg-primary/5 px-4 py-4 space-y-2">
           <h3 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">Weekly Totals</h3>
-          <TotalRow label="Gross" value={totalGross} c={c} />
-          <TotalRow label="Private Trips" value={totalPrivateTrips} c={c} />
-          <TotalRow label="Expenses" value={totalExp} c={c} negative />
+          <TotalRow label="Gross" value={summary.totalGross} c={c} />
+          <TotalRow label="Private Trips" value={summary.totalPrivateTrips} c={c} />
+          <TotalRow label="Expenses" value={summary.totalExp} c={c} negative />
           <div className="border-t border-primary/20 pt-2 mt-2">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-primary">Net Profit</span>
-              <span className={`font-mono text-lg font-bold ${totalNet >= 0 ? "text-primary" : "text-destructive"}`}>{c} {totalNet.toFixed(2)}</span>
+              <span className={`font-mono text-lg font-bold ${summary.totalNet >= 0 ? "text-primary" : "text-destructive"}`}>{c} {summary.totalNet.toFixed(2)}</span>
             </div>
           </div>
         </div>
       </div>
-      <p className="text-center text-xs text-muted-foreground">{activeDays} of 7 days logged</p>
+      <p className="text-center text-xs text-muted-foreground">{summary.activeDays} of 7 days logged</p>
     </div>
   );
 }
@@ -240,9 +246,9 @@ function TotalRow({ label, value, c, negative }: { label: string; value: number;
   );
 }
 
-function ExpenseSection({ d, dayIndex, updateField, c }: { d: DayData; dayIndex: number; updateField: (i: number, f: keyof DayData, v: number) => void; c: string }) {
+function ExpenseSection({ day, dayIndex, updateExpense, c }: { day: Day; dayIndex: number; updateExpense: (i: number, f: keyof Expenses, v: number) => void; c: string }) {
   const [open, setOpen] = useState(false);
-  const exp = totalExpenses(d);
+  const exp = totalExpenses(day.expenses);
   return (
     <div className="rounded-xl border border-border overflow-hidden">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-secondary/50">
@@ -254,12 +260,12 @@ function ExpenseSection({ d, dayIndex, updateField, c }: { d: DayData; dayIndex:
       </button>
       {open && (
         <div className="border-t border-border bg-secondary/20 px-3 py-3 space-y-3">
-          <InputRow icon={<Fuel className="h-3.5 w-3.5" />} label="Fuel" value={d.fuel} onChange={(v) => updateField(dayIndex, "fuel", v)} c={c} />
-          <InputRow icon={<Utensils className="h-3.5 w-3.5" />} label="Food" value={d.food} onChange={(v) => updateField(dayIndex, "food", v)} c={c} />
-          <InputRow icon={<Wifi className="h-3.5 w-3.5" />} label="Data" value={d.data} onChange={(v) => updateField(dayIndex, "data", v)} c={c} />
-          <InputRow icon={<Droplets className="h-3.5 w-3.5" />} label="Car Wash" value={d.carWash} onChange={(v) => updateField(dayIndex, "carWash", v)} c={c} />
-          <InputRow icon={<Wrench className="h-3.5 w-3.5" />} label="Maintenance" value={d.maintenance} onChange={(v) => updateField(dayIndex, "maintenance", v)} c={c} />
-          <InputRow icon={<MoreHorizontal className="h-3.5 w-3.5" />} label="Other" value={d.other} onChange={(v) => updateField(dayIndex, "other", v)} c={c} />
+          <InputRow icon={<Fuel className="h-3.5 w-3.5" />} label="Fuel" value={day.expenses.fuel} onChange={(v) => updateExpense(dayIndex, "fuel", v)} c={c} />
+          <InputRow icon={<Utensils className="h-3.5 w-3.5" />} label="Food" value={day.expenses.food} onChange={(v) => updateExpense(dayIndex, "food", v)} c={c} />
+          <InputRow icon={<Wifi className="h-3.5 w-3.5" />} label="Data" value={day.expenses.data} onChange={(v) => updateExpense(dayIndex, "data", v)} c={c} />
+          <InputRow icon={<Droplets className="h-3.5 w-3.5" />} label="Car Wash" value={day.expenses.carWash} onChange={(v) => updateExpense(dayIndex, "carWash", v)} c={c} />
+          <InputRow icon={<Wrench className="h-3.5 w-3.5" />} label="Maintenance" value={day.expenses.maintenance} onChange={(v) => updateExpense(dayIndex, "maintenance", v)} c={c} />
+          <InputRow icon={<MoreHorizontal className="h-3.5 w-3.5" />} label="Other" value={day.expenses.other} onChange={(v) => updateExpense(dayIndex, "other", v)} c={c} />
         </div>
       )}
     </div>
