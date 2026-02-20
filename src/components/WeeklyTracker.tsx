@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote } from "lucide-react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown } from "lucide-react";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -48,6 +48,19 @@ export default function WeeklyTracker() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [dataMap, setDataMap] = useState<Record<string, DayData[]>>(loadData);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
 
   // Persist to localStorage on every change
   useEffect(() => {
@@ -95,19 +108,109 @@ export default function WeeklyTracker() {
 
   const isCurrentWeek = getWeekKey(getWeekStart(new Date())) === weekKey;
 
+  // Get all saved weeks sorted descending
+  const savedWeeks = useMemo(() => {
+    return Object.keys(dataMap)
+      .filter((k) => dataMap[k].some((d) => d.gross > 0 || d.fuel > 0 || d.foodData > 0 || d.target > 0))
+      .sort((a, b) => b.localeCompare(a));
+  }, [dataMap]);
+
+  function startNewWeek() {
+    const nextWeekStart = getWeekStart(new Date());
+    // Move to next Sunday if we're already viewing current week
+    if (getWeekKey(nextWeekStart) === weekKey) {
+      const d = new Date(nextWeekStart);
+      d.setDate(d.getDate() + 7);
+      setCurrentWeekStart(d);
+    } else {
+      setCurrentWeekStart(nextWeekStart);
+    }
+    setExpandedDay(null);
+  }
+
+  function selectWeek(key: string) {
+    const d = new Date(key + "T00:00:00");
+    setCurrentWeekStart(d);
+    setExpandedDay(null);
+    setHistoryOpen(false);
+  }
+
+  function getWeekLabel(key: string): string {
+    const start = new Date(key + "T00:00:00");
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    return `${formatDate(start)} – ${formatDate(end)}, ${end.getFullYear()}`;
+  }
+
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Header */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-            <Car className="h-5 w-5 text-primary" />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <Car className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">Driver Earnings</h1>
+              <p className="text-sm text-muted-foreground">Weekly tracker</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Driver Earnings</h1>
-            <p className="text-sm text-muted-foreground">Weekly tracker</p>
-          </div>
+          <button
+            onClick={startNewWeek}
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">New Week</span>
+          </button>
         </div>
+
+        {/* Week History Dropdown */}
+        {savedWeeks.length > 0 && (
+          <div className="relative" ref={historyRef}>
+            <button
+              onClick={() => setHistoryOpen(!historyOpen)}
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary/50"
+            >
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-muted-foreground" />
+                <span>Week History ({savedWeeks.length} saved)</span>
+              </div>
+              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${historyOpen ? "rotate-180" : ""}`} />
+            </button>
+            {historyOpen && (
+              <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
+                {savedWeeks.map((key) => {
+                  const wd = dataMap[key] || emptyWeek();
+                  const gross = wd.reduce((a, d) => a + d.gross, 0);
+                  const net = gross - wd.reduce((a, d) => a + d.fuel + d.foodData, 0);
+                  const active = key === weekKey;
+                  return (
+                    <button
+                      key={key}
+                      onClick={() => selectWeek(key)}
+                      className={`flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-secondary/50 ${
+                        active ? "bg-primary/5 border-l-2 border-l-primary" : ""
+                      }`}
+                    >
+                      <div>
+                        <p className={`text-sm font-medium ${active ? "text-primary" : "text-foreground"}`}>
+                          {getWeekLabel(key)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Gross: R {gross.toFixed(2)}
+                        </p>
+                      </div>
+                      <span className={`font-mono text-sm font-semibold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
+                        R {net.toFixed(2)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Week Navigator */}
         <div className="flex items-center justify-between rounded-2xl bg-card p-4">
