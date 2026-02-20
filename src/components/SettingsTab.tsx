@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus } from "lucide-react";
 import type { AppSettings, Driver, VehicleType } from "@/lib/models";
 import { GIG_TYPES, VEHICLE_TYPES } from "@/lib/models";
@@ -248,6 +249,7 @@ function getLocalProfile(): UserProfile | null {
 }
 
 function DriverProfileSection() {
+  const navigate = useNavigate();
   const signedUp = isSignedUp();
   const profile = getLocalProfile();
 
@@ -265,10 +267,7 @@ function DriverProfileSection() {
             </div>
           </div>
           <button
-            onClick={() => {
-              // TODO: navigate to signup page
-              toast.info("Signup coming soon!");
-            }}
+            onClick={() => navigate("/signup")}
             className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
           >
             Create Free Profile
