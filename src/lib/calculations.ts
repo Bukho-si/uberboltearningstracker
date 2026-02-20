@@ -1,42 +1,94 @@
 // ─── Pure Calculation Functions ───
-// No side effects, no data access. Easy to unit test.
+// All totals computed dynamically from entries. Nothing pre-calculated.
 
-import type { Day, Expenses, Week } from "./models";
+import type { Day, Week, IncomeEntry, ExpenseEntry } from "./models";
 
-/** Sum all expense categories for a day */
-export function totalExpenses(expenses: Expenses): number {
-  return expenses.fuel + expenses.food + expenses.data + expenses.carWash + expenses.maintenance + expenses.other;
+// ─── Day-level calculations ───
+
+export function dayTotalIncome(day: Day): number {
+  return day.income_entries.reduce((sum, e) => sum + e.amount, 0);
 }
 
-/** Net earning for a single day: gross + privateTrips - expenses */
-export function netEarning(day: Day): number {
-  return day.gross + day.privateTrips - totalExpenses(day.expenses);
+export function dayTotalExpenses(day: Day): number {
+  return day.expense_entries.reduce((sum, e) => sum + e.amount, 0);
 }
 
-/** Aggregate stats for a week */
+export function dayNetProfit(day: Day): number {
+  return dayTotalIncome(day) - dayTotalExpenses(day);
+}
+
+export function dayHasData(day: Day): boolean {
+  return day.income_entries.length > 0 || day.expense_entries.length > 0;
+}
+
+// ─── Week-level calculations ───
+
+export function weekTotalIncome(week: Week): number {
+  return week.days.reduce((sum, d) => sum + dayTotalIncome(d), 0);
+}
+
+export function weekTotalExpenses(week: Week): number {
+  return week.days.reduce((sum, d) => sum + dayTotalExpenses(d), 0);
+}
+
+export function weekNetProfit(week: Week): number {
+  return weekTotalIncome(week) - weekTotalExpenses(week);
+}
+
+export function weekActiveDays(week: Week): number {
+  return week.days.filter(dayHasData).length;
+}
+
 export function weekSummary(week: Week) {
-  const days = week.days;
-  const totalGross = days.reduce((a, d) => a + d.gross, 0);
-  const totalPrivateTrips = days.reduce((a, d) => a + d.privateTrips, 0);
-  const totalExp = days.reduce((a, d) => a + totalExpenses(d.expenses), 0);
-  const totalNet = totalGross + totalPrivateTrips - totalExp;
-  const totalTarget = days.reduce((a, d) => a + d.target, 0);
-  const activeDays = days.filter((d) => d.gross > 0).length;
-
-  return { totalGross, totalPrivateTrips, totalExp, totalNet, totalTarget, activeDays };
+  return {
+    totalIncome: weekTotalIncome(week),
+    totalExpenses: weekTotalExpenses(week),
+    totalNet: weekNetProfit(week),
+    activeDays: weekActiveDays(week),
+  };
 }
 
-/** Aggregate expenses breakdown for a week */
-export function weekExpensesBreakdown(week: Week) {
-  const days = week.days;
-  return {
-    fuel: days.reduce((a, d) => a + d.expenses.fuel, 0),
-    food: days.reduce((a, d) => a + d.expenses.food, 0),
-    data: days.reduce((a, d) => a + d.expenses.data, 0),
-    carWash: days.reduce((a, d) => a + d.expenses.carWash, 0),
-    maintenance: days.reduce((a, d) => a + d.expenses.maintenance, 0),
-    other: days.reduce((a, d) => a + d.expenses.other, 0),
-  };
+/** Group income across a week by platform */
+export function weekIncomeByPlatform(week: Week): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const day of week.days) {
+    for (const entry of day.income_entries) {
+      const key = entry.platform_name || "Other";
+      result[key] = (result[key] || 0) + entry.amount;
+    }
+  }
+  return result;
+}
+
+/** Group expenses across a week by category */
+export function weekExpensesByCategory(week: Week): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const day of week.days) {
+    for (const entry of day.expense_entries) {
+      const key = entry.category || "Other";
+      result[key] = (result[key] || 0) + entry.amount;
+    }
+  }
+  return result;
+}
+
+// ─── Multi-week / month calculations ───
+
+export function monthSummaryFromDays(days: Day[]) {
+  const totalIncome = days.reduce((s, d) => s + dayTotalIncome(d), 0);
+  const totalExpenses = days.reduce((s, d) => s + dayTotalExpenses(d), 0);
+  const totalNet = totalIncome - totalExpenses;
+  const activeDays = days.filter(dayHasData).length;
+  const avgDailyProfit = activeDays > 0 ? totalNet / activeDays : 0;
+  return { totalIncome, totalExpenses, totalNet, activeDays, avgDailyProfit };
+}
+
+export function bestAndWorstDays(days: { date: Date; data: Day }[]) {
+  const active = days.filter((d) => dayHasData(d.data));
+  if (active.length === 0) return { best: null, worst: null };
+  const best = active.reduce((b, d) => dayNetProfit(d.data) > dayNetProfit(b.data) ? d : b);
+  const worst = active.reduce((w, d) => dayNetProfit(d.data) < dayNetProfit(w.data) ? d : w);
+  return { best, worst };
 }
 
 // ─── Date Helpers ───

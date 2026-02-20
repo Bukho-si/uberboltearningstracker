@@ -1,214 +1,327 @@
 // ─── Local Storage Repository ───
-// Single source of truth for all data persistence.
-// Swap this file with an API client for backend migration.
+// Swap this single file with an API client for backend migration.
 
-import type { Driver, Week, Day, AppSettings, Expenses } from "./models";
-import { defaultDriver, defaultSettings, emptyWeek } from "./models";
+import type { Driver, Week, Day, AppSettings, IncomeEntry, ExpenseEntry } from "./models";
+import { createDriver, createWeek, createIncomeEntry, createExpenseEntry, defaultSettings } from "./models";
 
-const STORAGE_KEY = "driver-earnings-data";
-const SETTINGS_KEY = "driver-earnings-settings";
-const DRIVER_KEY = "driver-earnings-driver";
+const STORE_KEY = "driver-app-store";
+const LEGACY_DATA_KEY = "driver-earnings-data";
+const LEGACY_SETTINGS_KEY = "driver-earnings-settings";
+const LEGACY_DRIVER_KEY = "driver-earnings-driver";
 
-// ─── Migration: old flat DayData[] → new nested Day[] ───
+// ─── Top-level store shape ───
 
-interface LegacyDayData {
-  target: number;
-  gross: number;
-  privateTrips?: number;
-  fuel: number;
-  food: number;
-  data: number;
-  carWash: number;
-  maintenance: number;
-  other: number;
-}
-
-function migrateLegacyDay(legacy: LegacyDayData, dayIndex: number, date: string): Day {
-  return {
-    dayIndex,
-    date,
-    target: legacy.target || 0,
-    gross: legacy.gross || 0,
-    privateTrips: legacy.privateTrips || 0,
-    expenses: {
-      fuel: legacy.fuel || 0,
-      food: legacy.food || 0,
-      data: legacy.data || 0,
-      carWash: legacy.carWash || 0,
-      maintenance: legacy.maintenance || 0,
-      other: legacy.other || 0,
-    },
-  };
-}
-
-function isLegacyFormat(day: unknown): day is LegacyDayData {
-  return typeof day === "object" && day !== null && "fuel" in day && !("expenses" in day);
-}
-
-function migrateWeekData(weekKey: string, days: unknown[]): Day[] {
-  return days.map((d, i) => {
-    const date = new Date(weekKey + "T00:00:00");
-    date.setDate(date.getDate() + i);
-    const dateStr = date.toISOString().split("T")[0];
-
-    if (isLegacyFormat(d)) {
-      return migrateLegacyDay(d as LegacyDayData, i, dateStr);
-    }
-    // Already new format
-    return { ...(d as Day), dayIndex: i, date: (d as Day).date || dateStr };
-  });
-}
-
-// ─── Weeks ───
-
-export function loadWeeks(): Record<string, Week> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-
-    const weeks: Record<string, Week> = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (Array.isArray(value)) {
-        weeks[key] = {
-          id: key,
-          startDate: key,
-          days: migrateWeekData(key, value),
-        };
-      }
-    }
-    return weeks;
-  } catch {
-    return {};
-  }
-}
-
-export function saveWeeks(weeks: Record<string, Week>): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(weeks));
-}
-
-export function getWeek(weeks: Record<string, Week>, weekKey: string): Week {
-  return weeks[weekKey] || emptyWeek(weekKey);
-}
-
-export function updateDay(
-  weeks: Record<string, Week>,
-  weekKey: string,
-  dayIndex: number,
-  updater: (day: Day) => Day
-): Record<string, Week> {
-  const week = getWeek(weeks, weekKey);
-  const updatedDays = week.days.map((d, i) => (i === dayIndex ? updater(d) : d));
-  return { ...weeks, [weekKey]: { ...week, days: updatedDays } };
-}
-
-export function updateDayField(
-  weeks: Record<string, Week>,
-  weekKey: string,
-  dayIndex: number,
-  field: "target" | "gross" | "privateTrips",
-  value: number
-): Record<string, Week> {
-  return updateDay(weeks, weekKey, dayIndex, (day) => ({ ...day, [field]: value }));
-}
-
-export function updateDayExpense(
-  weeks: Record<string, Week>,
-  weekKey: string,
-  dayIndex: number,
-  expenseField: keyof Expenses,
-  value: number
-): Record<string, Week> {
-  return updateDay(weeks, weekKey, dayIndex, (day) => ({
-    ...day,
-    expenses: { ...day.expenses, [expenseField]: value },
-  }));
-}
-
-// ─── Settings ───
-
-export function loadSettings(): AppSettings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return defaultSettings;
-    const parsed = JSON.parse(raw);
-    return { ...defaultSettings, ...parsed };
-  } catch {
-    return defaultSettings;
-  }
-}
-
-export function saveSettings(s: AppSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-}
-
-// ─── Driver ───
-
-export function loadDriver(): Driver {
-  try {
-    const raw = localStorage.getItem(DRIVER_KEY);
-    if (!raw) {
-      // Migrate from old settings if driver data was stored there
-      const settings = loadSettings();
-      const legacy = settings as unknown as Record<string, unknown>;
-      if (legacy.driverName || legacy.vehicleType || legacy.platform) {
-        const driver: Driver = {
-          ...defaultDriver,
-          name: (legacy.driverName as string) || "",
-          vehicleType: (legacy.vehicleType as string) || "",
-          platform: (legacy.platform as string) || "",
-        };
-        saveDriver(driver);
-        return driver;
-      }
-      return defaultDriver;
-    }
-    return { ...defaultDriver, ...JSON.parse(raw) };
-  } catch {
-    return defaultDriver;
-  }
-}
-
-export function saveDriver(d: Driver): void {
-  localStorage.setItem(DRIVER_KEY, JSON.stringify(d));
-}
-
-// ─── Backup / Restore ───
-
-export interface BackupData {
-  version: 2;
+interface LocalStore {
+  version: 3;
   driver: Driver;
   settings: AppSettings;
   weeks: Record<string, Week>;
 }
 
-export function createBackup(): BackupData {
+function emptyStore(): LocalStore {
   return {
-    version: 2,
-    driver: loadDriver(),
-    settings: loadSettings(),
-    weeks: loadWeeks(),
+    version: 3,
+    driver: createDriver(),
+    settings: { ...defaultSettings },
+    weeks: {},
   };
+}
+
+// ─── Migration from v2 (nested expenses obj) ───
+
+interface LegacyV2Day {
+  dayIndex?: number;
+  date?: string;
+  target?: number;
+  gross?: number;
+  privateTrips?: number;
+  expenses?: { fuel?: number; food?: number; data?: number; carWash?: number; maintenance?: number; other?: number };
+  // v1 flat format
+  fuel?: number;
+  food?: number;
+  data?: number;
+  carWash?: number;
+  maintenance?: number;
+  other?: number;
+}
+
+function migrateLegacyDay(legacy: LegacyV2Day, weekId: string, dayIndex: number, dateStr: string): Day {
+  const dayId = crypto.randomUUID();
+  const incomeEntries: IncomeEntry[] = [];
+  const expenseEntries: ExpenseEntry[] = [];
+
+  // Income
+  const gross = legacy.gross || 0;
+  if (gross > 0) {
+    incomeEntries.push(createIncomeEntry(dayId, { platform_name: "Platform", amount: gross }));
+  }
+  const pvt = legacy.privateTrips || 0;
+  if (pvt > 0) {
+    incomeEntries.push(createIncomeEntry(dayId, { platform_name: "Private", amount: pvt }));
+  }
+
+  // Expenses - handle both v1 (flat) and v2 (nested) formats
+  const exp = legacy.expenses || {
+    fuel: legacy.fuel || 0,
+    food: legacy.food || 0,
+    data: legacy.data || 0,
+    carWash: legacy.carWash || 0,
+    maintenance: legacy.maintenance || 0,
+    other: legacy.other || 0,
+  };
+
+  const categoryMap: Record<string, number> = {
+    Fuel: exp.fuel || 0,
+    Food: exp.food || 0,
+    Data: exp.data || 0,
+    "Car Wash": exp.carWash || 0,
+    Maintenance: exp.maintenance || 0,
+    Other: exp.other || 0,
+  };
+
+  for (const [category, amount] of Object.entries(categoryMap)) {
+    if (amount > 0) {
+      expenseEntries.push(createExpenseEntry(dayId, { category, amount }));
+    }
+  }
+
+  return {
+    id: dayId,
+    week_id: weekId,
+    date: dateStr,
+    income_entries: incomeEntries,
+    expense_entries: expenseEntries,
+  };
+}
+
+function migrateFromLegacy(): LocalStore | null {
+  const raw = localStorage.getItem(LEGACY_DATA_KEY);
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+
+    const store = emptyStore();
+
+    // Migrate driver
+    const driverRaw = localStorage.getItem(LEGACY_DRIVER_KEY);
+    if (driverRaw) {
+      const d = JSON.parse(driverRaw);
+      store.driver = createDriver({
+        name: d.name || "",
+        gig_type: d.vehicleType || d.platform || "",
+      });
+    }
+
+    // Migrate settings
+    const settingsRaw = localStorage.getItem(LEGACY_SETTINGS_KEY);
+    if (settingsRaw) {
+      const s = JSON.parse(settingsRaw);
+      store.settings.currency = s.currency || "R";
+      if (s.weeklyTarget) store.driver.default_weekly_target = s.weeklyTarget;
+    }
+
+    // Migrate weeks
+    for (const [weekKey, daysArr] of Object.entries(parsed)) {
+      if (!Array.isArray(daysArr)) continue;
+      const start = new Date(weekKey + "T00:00:00");
+      const end = new Date(start);
+      end.setDate(end.getDate() + 6);
+
+      const days: Day[] = (daysArr as LegacyV2Day[]).map((legacy, i) => {
+        const d = new Date(start);
+        d.setDate(d.getDate() + i);
+        return migrateLegacyDay(legacy, weekKey, i, d.toISOString().split("T")[0]);
+      });
+
+      store.weeks[weekKey] = {
+        id: weekKey,
+        start_date: weekKey,
+        end_date: end.toISOString().split("T")[0],
+        days,
+      };
+    }
+
+    return store;
+  } catch {
+    return null;
+  }
+}
+
+// ─── Load / Save ───
+
+let _cache: LocalStore | null = null;
+
+function loadStore(): LocalStore {
+  if (_cache) return _cache;
+
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.version === 3) {
+        _cache = parsed;
+        return parsed;
+      }
+    }
+  } catch {}
+
+  // Try migrating from legacy
+  const migrated = migrateFromLegacy();
+  if (migrated) {
+    _cache = migrated;
+    saveStore(migrated);
+    return migrated;
+  }
+
+  const fresh = emptyStore();
+  _cache = fresh;
+  return fresh;
+}
+
+function saveStore(store: LocalStore): void {
+  _cache = store;
+  localStorage.setItem(STORE_KEY, JSON.stringify(store));
+}
+
+function updateStore(updater: (store: LocalStore) => LocalStore): LocalStore {
+  const updated = updater(loadStore());
+  saveStore(updated);
+  return updated;
+}
+
+// ─── Public API: Driver ───
+
+export function loadDriver(): Driver {
+  return loadStore().driver;
+}
+
+export function saveDriver(driver: Driver): void {
+  updateStore((s) => ({ ...s, driver }));
+}
+
+// ─── Public API: Settings ───
+
+export function loadSettings(): AppSettings {
+  return loadStore().settings;
+}
+
+export function saveSettings(settings: AppSettings): void {
+  updateStore((s) => ({ ...s, settings }));
+}
+
+// ─── Public API: Weeks ───
+
+export function loadWeeks(): Record<string, Week> {
+  return loadStore().weeks;
+}
+
+export function getWeek(weekKey: string): Week {
+  return loadStore().weeks[weekKey] || createWeek(weekKey);
+}
+
+export function saveWeek(week: Week): void {
+  updateStore((s) => ({
+    ...s,
+    weeks: { ...s.weeks, [week.id]: week },
+  }));
+}
+
+// ─── Public API: Day-level mutations ───
+
+export function addIncomeEntry(weekKey: string, dayIndex: number, entry: IncomeEntry): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex ? { ...d, income_entries: [...d.income_entries, entry] } : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+export function updateIncomeEntry(weekKey: string, dayIndex: number, entryId: string, updates: Partial<IncomeEntry>): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex
+      ? { ...d, income_entries: d.income_entries.map((e) => e.id === entryId ? { ...e, ...updates } : e) }
+      : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+export function removeIncomeEntry(weekKey: string, dayIndex: number, entryId: string): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex ? { ...d, income_entries: d.income_entries.filter((e) => e.id !== entryId) } : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+export function addExpenseEntry(weekKey: string, dayIndex: number, entry: ExpenseEntry): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex ? { ...d, expense_entries: [...d.expense_entries, entry] } : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+export function updateExpenseEntry(weekKey: string, dayIndex: number, entryId: string, updates: Partial<ExpenseEntry>): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex
+      ? { ...d, expense_entries: d.expense_entries.map((e) => e.id === entryId ? { ...e, ...updates } : e) }
+      : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+export function removeExpenseEntry(weekKey: string, dayIndex: number, entryId: string): void {
+  const week = getWeek(weekKey);
+  const updatedDays = week.days.map((d, i) =>
+    i === dayIndex ? { ...d, expense_entries: d.expense_entries.filter((e) => e.id !== entryId) } : d
+  );
+  saveWeek({ ...week, days: updatedDays });
+}
+
+// ─── Backup / Restore ───
+
+export function createBackup(): LocalStore {
+  return loadStore();
 }
 
 export function restoreBackup(data: unknown): boolean {
   if (typeof data !== "object" || data === null) return false;
-
   const obj = data as Record<string, unknown>;
 
-  // New format (version 2)
-  if (obj.version === 2 && obj.weeks) {
-    saveWeeks(obj.weeks as Record<string, Week>);
-    if (obj.settings) saveSettings(obj.settings as AppSettings);
-    if (obj.driver) saveDriver(obj.driver as Driver);
+  // v3 format
+  if (obj.version === 3 && obj.weeks) {
+    const store = data as LocalStore;
+    saveStore(store);
     return true;
   }
 
-  // Legacy format: Record<string, DayData[]>
+  // v2 format (from old backup)
+  if (obj.version === 2 && obj.weeks) {
+    localStorage.setItem(LEGACY_DATA_KEY, JSON.stringify(obj.weeks));
+    if (obj.settings) localStorage.setItem(LEGACY_SETTINGS_KEY, JSON.stringify(obj.settings));
+    if (obj.driver) localStorage.setItem(LEGACY_DRIVER_KEY, JSON.stringify(obj.driver));
+    _cache = null;
+    loadStore(); // triggers migration
+    return true;
+  }
+
+  // v1 legacy format (raw week map)
   if (!obj.version) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(LEGACY_DATA_KEY, JSON.stringify(data));
+    _cache = null;
+    loadStore();
     return true;
   }
 
   return false;
+}
+
+// ─── Invalidation (for React state sync) ───
+
+export function invalidateCache(): void {
+  _cache = null;
 }

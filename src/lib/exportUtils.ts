@@ -1,27 +1,29 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Week } from "@/lib/models";
-import { DAYS } from "@/lib/models";
-import { totalExpenses, netEarning, formatDate } from "@/lib/calculations";
+import { DAY_NAMES } from "@/lib/models";
+import { dayTotalIncome, dayTotalExpenses, dayNetProfit, formatDate, weekIncomeByPlatform, weekExpensesByCategory } from "@/lib/calculations";
 
 // ─── CSV Export ───
 export function exportWeekCSV(weekKey: string, week: Week) {
   const start = new Date(weekKey + "T00:00:00");
-  const headers = ["Day", "Date", "Target", "Gross", "Private Trips", "Fuel", "Food", "Data", "Car Wash", "Maintenance", "Other", "Total Expenses", "Net Profit"];
+  const headers = ["Day", "Date", "Income", "Expenses", "Net Profit", "Income Details", "Expense Details"];
   const rows = week.days.map((d, i) => {
     const date = new Date(start);
     date.setDate(date.getDate() + i);
-    const exp = d.expenses;
+    const incomeDetail = d.income_entries.map((e) => `${e.platform_name}: ${e.amount.toFixed(2)}`).join("; ");
+    const expenseDetail = d.expense_entries.map((e) => `${e.category}: ${e.amount.toFixed(2)}`).join("; ");
     return [
-      DAYS[i], formatDate(date),
-      d.target.toFixed(2), d.gross.toFixed(2), d.privateTrips.toFixed(2),
-      exp.fuel.toFixed(2), exp.food.toFixed(2), exp.data.toFixed(2),
-      exp.carWash.toFixed(2), exp.maintenance.toFixed(2), exp.other.toFixed(2),
-      totalExpenses(exp).toFixed(2), netEarning(d).toFixed(2),
+      DAY_NAMES[i], formatDate(date),
+      dayTotalIncome(d).toFixed(2),
+      dayTotalExpenses(d).toFixed(2),
+      dayNetProfit(d).toFixed(2),
+      incomeDetail || "-",
+      expenseDetail || "-",
     ];
   });
 
-  const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
+  const csv = [headers, ...rows].map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
   download(csv, `earnings-${weekKey}.csv`, "text/csv");
 }
 
@@ -37,49 +39,70 @@ export function exportWeekPDF(weekKey: string, week: Week) {
   doc.setFontSize(10);
   doc.text(`Week: ${formatDate(start)} – ${formatDate(end)}, ${end.getFullYear()}`, 14, 25);
 
-  const headers = ["Day", "Date", "Target", "Gross", "Pvt Trips", "Fuel", "Food", "Data", "Car Wash", "Maint.", "Other", "Expenses", "Net Profit"];
+  const headers = ["Day", "Date", "Income", "Expenses", "Net Profit"];
   const rows = week.days.map((d, i) => {
     const date = new Date(start);
     date.setDate(date.getDate() + i);
-    const exp = d.expenses;
     return [
-      DAYS[i].slice(0, 3), formatDate(date),
-      `R ${d.target.toFixed(2)}`, `R ${d.gross.toFixed(2)}`, `R ${d.privateTrips.toFixed(2)}`,
-      `R ${exp.fuel.toFixed(2)}`, `R ${exp.food.toFixed(2)}`, `R ${exp.data.toFixed(2)}`,
-      `R ${exp.carWash.toFixed(2)}`, `R ${exp.maintenance.toFixed(2)}`, `R ${exp.other.toFixed(2)}`,
-      `R ${totalExpenses(exp).toFixed(2)}`, `R ${netEarning(d).toFixed(2)}`,
+      DAY_NAMES[i].slice(0, 3), formatDate(date),
+      `R ${dayTotalIncome(d).toFixed(2)}`,
+      `R ${dayTotalExpenses(d).toFixed(2)}`,
+      `R ${dayNetProfit(d).toFixed(2)}`,
     ];
   });
 
   // Totals
-  const days = week.days;
-  const tTarget = days.reduce((a, d) => a + d.target, 0);
-  const tGross = days.reduce((a, d) => a + d.gross, 0);
-  const tPvt = days.reduce((a, d) => a + d.privateTrips, 0);
-  const tExp = days.reduce((a, d) => a + totalExpenses(d.expenses), 0);
-  const tNet = days.reduce((a, d) => a + netEarning(d), 0);
-
-  rows.push([
-    "TOTAL", "",
-    `R ${tTarget.toFixed(2)}`, `R ${tGross.toFixed(2)}`, `R ${tPvt.toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.fuel, 0).toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.food, 0).toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.data, 0).toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.carWash, 0).toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.maintenance, 0).toFixed(2)}`,
-    `R ${days.reduce((a, d) => a + d.expenses.other, 0).toFixed(2)}`,
-    `R ${tExp.toFixed(2)}`, `R ${tNet.toFixed(2)}`,
-  ]);
+  const tIncome = week.days.reduce((a, d) => a + dayTotalIncome(d), 0);
+  const tExpenses = week.days.reduce((a, d) => a + dayTotalExpenses(d), 0);
+  const tNet = tIncome - tExpenses;
+  rows.push(["TOTAL", "", `R ${tIncome.toFixed(2)}`, `R ${tExpenses.toFixed(2)}`, `R ${tNet.toFixed(2)}`]);
 
   autoTable(doc, {
     startY: 30,
     head: [headers],
     body: rows,
     theme: "grid",
-    headStyles: { fillColor: [34, 80, 60], fontSize: 7 },
-    bodyStyles: { fontSize: 7 },
+    headStyles: { fillColor: [34, 80, 60], fontSize: 8 },
+    bodyStyles: { fontSize: 8 },
     styles: { cellPadding: 2 },
   });
+
+  // Platform & category breakdowns
+  let currentY = (doc as any).lastAutoTable?.finalY + 10 || 100;
+
+  const platformBreakdown = weekIncomeByPlatform(week);
+  const categoryBreakdown = weekExpensesByCategory(week);
+
+  if (Object.keys(platformBreakdown).length > 0) {
+    doc.setFontSize(11);
+    doc.text("Income by Platform", 14, currentY);
+    autoTable(doc, {
+      startY: currentY + 4,
+      head: [["Platform", "Amount"]],
+      body: Object.entries(platformBreakdown).map(([k, v]) => [k, `R ${v.toFixed(2)}`]),
+      theme: "grid",
+      headStyles: { fillColor: [34, 80, 60], fontSize: 8 },
+      bodyStyles: { fontSize: 8 },
+      styles: { cellPadding: 2 },
+      tableWidth: 80,
+    });
+    currentY = (doc as any).lastAutoTable?.finalY + 10 || currentY + 40;
+  }
+
+  if (Object.keys(categoryBreakdown).length > 0) {
+    doc.setFontSize(11);
+    doc.text("Expenses by Category", 14, currentY);
+    autoTable(doc, {
+      startY: currentY + 4,
+      head: [["Category", "Amount"]],
+      body: Object.entries(categoryBreakdown).map(([k, v]) => [k, `R ${v.toFixed(2)}`]),
+      theme: "grid",
+      headStyles: { fillColor: [34, 80, 60], fontSize: 8 },
+      bodyStyles: { fontSize: 8 },
+      styles: { cellPadding: 2 },
+      tableWidth: 80,
+    });
+  }
 
   doc.save(`earnings-${weekKey}.pdf`);
 }

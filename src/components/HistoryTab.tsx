@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
-import type { Week } from "@/lib/models";
-import { totalExpenses, weekSummary, getWeekLabel } from "@/lib/calculations";
+import { dayHasData, weekSummary, getWeekLabel } from "@/lib/calculations";
 import { loadWeeks, loadSettings } from "@/lib/store";
 
 interface Props {
@@ -15,7 +14,7 @@ export default function HistoryTab({ onSelectWeek }: Props) {
 
   const savedWeeks = useMemo(() => {
     return Object.entries(weeks)
-      .filter(([, w]) => w.days.some((d) => d.gross > 0 || totalExpenses(d.expenses) > 0 || d.target > 0))
+      .filter(([, w]) => w.days.some(dayHasData))
       .sort(([a], [b]) => b.localeCompare(a));
   }, [weeks]);
 
@@ -43,7 +42,7 @@ export default function HistoryTab({ onSelectWeek }: Props) {
               <div className="flex-1">
                 <p className="text-sm font-semibold">{getWeekLabel(key)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {s.activeDays} day{s.activeDays !== 1 ? "s" : ""} • Gross: {c} {s.totalGross.toFixed(2)} • Exp: {c} {s.totalExp.toFixed(2)}
+                  {s.activeDays} day{s.activeDays !== 1 ? "s" : ""} • Income: {c} {s.totalIncome.toFixed(2)} • Exp: {c} {s.totalExpenses.toFixed(2)}
                 </p>
               </div>
               <div className="flex items-center gap-2">

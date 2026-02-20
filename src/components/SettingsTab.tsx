@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Target, DollarSign, Database, Upload, Save, User, Car, Smartphone } from "lucide-react";
+import { Target, Database, Upload, Save, User, Briefcase } from "lucide-react";
 import type { AppSettings, Driver } from "@/lib/models";
-import { PLATFORMS } from "@/lib/models";
+import { GIG_TYPES } from "@/lib/models";
 import { loadSettings, saveSettings, loadDriver, saveDriver, loadWeeks, createBackup } from "@/lib/store";
 import { toast } from "sonner";
 
@@ -11,10 +11,6 @@ export default function SettingsTab() {
 
   useEffect(() => { saveSettings(settings); }, [settings]);
   useEffect(() => { saveDriver(driver); }, [driver]);
-
-  function updateSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-  }
 
   function updateDriver<K extends keyof Driver>(key: K, value: Driver[K]) {
     setDriver((prev) => ({ ...prev, [key]: value }));
@@ -85,49 +81,50 @@ export default function SettingsTab() {
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground"><User className="h-4 w-4" /></span>
-            <span className="text-sm font-medium">Driver Name</span>
+            <span className="text-sm font-medium">Name</span>
           </div>
           <input type="text" value={driver.name} onChange={(e) => updateDriver("name", e.target.value)} placeholder="Your name"
             className="w-40 rounded-xl border border-border bg-background py-3 px-4 text-right text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
         </div>
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-3">
-            <span className="text-muted-foreground"><Car className="h-4 w-4" /></span>
-            <span className="text-sm font-medium">Vehicle Type</span>
+            <span className="text-muted-foreground"><Briefcase className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Gig Type</span>
           </div>
-          <input type="text" value={driver.vehicleType} onChange={(e) => updateDriver("vehicleType", e.target.value)} placeholder="e.g. Sedan"
-            className="w-40 rounded-xl border border-border bg-background py-3 px-4 text-right text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
-        </div>
-        <div className="flex items-center justify-between py-3">
-          <div className="flex items-center gap-3">
-            <span className="text-muted-foreground"><Smartphone className="h-4 w-4" /></span>
-            <span className="text-sm font-medium">Platform</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5 justify-end max-w-[200px]">
-            {PLATFORMS.map((p) => (
-              <button key={p} onClick={() => updateDriver("platform", p)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${driver.platform === p ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:opacity-80"}`}>
-                {p}
+          <div className="flex flex-wrap gap-1.5 justify-end max-w-[220px]">
+            {GIG_TYPES.map((g) => (
+              <button key={g} onClick={() => updateDriver("gig_type", g)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${driver.gig_type === g ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:opacity-80"}`}>
+                {g}
               </button>
             ))}
           </div>
         </div>
-      </Section>
-
-      {/* Targets */}
-      <Section title="Profit Targets">
-        <SettingInput icon={<Target className="h-4 w-4" />} label="Weekly Profit Target" value={settings.weeklyTarget} onChange={(v) => updateSetting("weeklyTarget", v)} c={settings.currency} />
-        <SettingInput icon={<DollarSign className="h-4 w-4" />} label="Default Daily Target" value={settings.dailyTarget} onChange={(v) => updateSetting("dailyTarget", v)} c={settings.currency} />
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><Target className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Weekly Target</span>
+          </div>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">{settings.currency}</span>
+            <input type="number" inputMode="decimal" min="0" step="0.01"
+              value={driver.default_weekly_target || ""}
+              onChange={(e) => updateDriver("default_weekly_target", parseFloat(e.target.value) || 0)}
+              placeholder="0.00"
+              className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
+          </div>
+        </div>
       </Section>
 
       {/* Currency */}
       <Section title="Currency">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between py-3">
           <div>
             <p className="text-sm font-medium">Currency Symbol</p>
             <p className="text-xs text-muted-foreground">Displayed before all amounts</p>
           </div>
-          <input type="text" value={settings.currency} onChange={(e) => updateSetting("currency", e.target.value || "R")}
+          <input type="text" value={settings.currency}
+            onChange={(e) => setSettings((s) => ({ ...s, currency: e.target.value || "R" }))}
             className="w-20 rounded-xl border border-border bg-background py-3 px-4 text-center font-mono text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
         </div>
       </Section>
@@ -156,22 +153,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{title}</h2>
       </div>
       <div className="divide-y divide-border px-4 pb-4 space-y-0">{children}</div>
-    </div>
-  );
-}
-
-function SettingInput({ icon, label, value, onChange, c }: { icon: React.ReactNode; label: string; value: number; onChange: (v: number) => void; c: string }) {
-  return (
-    <div className="flex items-center justify-between py-3">
-      <div className="flex items-center gap-3">
-        <span className="text-muted-foreground">{icon}</span>
-        <span className="text-sm font-medium">{label}</span>
-      </div>
-      <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">{c}</span>
-        <input type="number" inputMode="decimal" min="0" step="0.01" value={value || ""} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} placeholder="0.00"
-          className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
-      </div>
     </div>
   );
 }

@@ -5,10 +5,9 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 import type { Day } from "@/lib/models";
-import { DAYS } from "@/lib/models";
-import { totalExpenses, netEarning, formatDate, weekSummary } from "@/lib/calculations";
+import { DAY_NAMES, createWeek } from "@/lib/models";
+import { dayTotalIncome, dayTotalExpenses, dayNetProfit, dayHasData, weekSummary, monthSummaryFromDays, bestAndWorstDays, formatDate } from "@/lib/calculations";
 import { loadWeeks, loadSettings } from "@/lib/store";
-import { emptyWeek } from "@/lib/models";
 
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -23,21 +22,20 @@ function getAllDaysInMonth(year: number, month: number, weeks: Record<string, { 
     weekStart.setDate(weekStart.getDate() - dayOfWeek);
     weekStart.setHours(0, 0, 0, 0);
     const weekKey = weekStart.toISOString().split("T")[0];
-    const week = weeks[weekKey] || emptyWeek(weekKey);
+    const week = weeks[weekKey] || createWeek(weekKey);
     days.push({ date: current, data: week.days[dayOfWeek] });
   }
   return days;
 }
 
-function getWeeklyTrends(weeks: Record<string, { days: Day[], id: string }>) {
+function getWeeklyTrends(weeks: Record<string, { days: Day[], id: string, start_date: string, end_date: string }>) {
   const keys = Object.keys(weeks).sort().slice(-8);
   return keys.map((key) => {
-    const w = weeks[key];
-    const s = weekSummary(w as any);
+    const s = weekSummary(weeks[key]);
     const start = new Date(key + "T00:00:00");
     return {
       week: `${start.getDate()}/${start.getMonth() + 1}`,
-      gross: s.totalGross,
+      income: s.totalIncome,
       net: s.totalNet,
     };
   });
@@ -54,25 +52,11 @@ export default function InsightsTab() {
   const c = settings.currency;
 
   const allDays = useMemo(() => getAllDaysInMonth(currentMonth.year, currentMonth.month, weeks), [currentMonth]);
-  const activeDays = allDays.filter((d) => d.data.gross > 0);
-  const monthGross = allDays.reduce((a, d) => a + d.data.gross, 0);
-  const monthPvt = allDays.reduce((a, d) => a + d.data.privateTrips, 0);
-  const monthExpenses = allDays.reduce((a, d) => a + totalExpenses(d.data.expenses), 0);
-  const monthProfit = monthGross + monthPvt - monthExpenses;
-  const avgDailyProfit = activeDays.length > 0 ? monthProfit / activeDays.length : 0;
-
-  const bestDay = useMemo(() => {
-    if (activeDays.length === 0) return null;
-    return activeDays.reduce((best, d) => netEarning(d.data) > netEarning(best.data) ? d : best);
-  }, [activeDays]);
-
-  const worstDay = useMemo(() => {
-    if (activeDays.length === 0) return null;
-    return activeDays.reduce((worst, d) => netEarning(d.data) < netEarning(worst.data) ? d : worst);
-  }, [activeDays]);
+  const monthStats = useMemo(() => monthSummaryFromDays(allDays.map((d) => d.data)), [allDays]);
+  const { best: bestDay, worst: worstDay } = useMemo(() => bestAndWorstDays(allDays), [allDays]);
 
   const weeklyTrends = useMemo(() => getWeeklyTrends(weeks), []);
-  const monthChartData = useMemo(() => allDays.map((d) => ({ day: d.date.getDate(), profit: netEarning(d.data) })), [allDays]);
+  const monthChartData = useMemo(() => allDays.map((d) => ({ day: d.date.getDate(), profit: dayNetProfit(d.data) })), [allDays]);
 
   function navigate(dir: -1 | 1) {
     setCurrentMonth((prev) => {
@@ -85,7 +69,7 @@ export default function InsightsTab() {
   }
 
   function fmtDay(d: { date: Date }) {
-    return `${DAYS[d.date.getDay()].slice(0, 3)}, ${formatDate(d.date)}`;
+    return `${DAY_NAMES[d.date.getDay()].slice(0, 3)}, ${formatDate(d.date)}`;
   }
 
   return (
@@ -94,7 +78,7 @@ export default function InsightsTab() {
         <div className="rounded-2xl bg-card p-4">
           <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Weekly Trend</h2>
           <div className="flex items-center gap-4 mb-3">
-            <Legend color="bg-primary/50" label="Gross" />
+            <Legend color="bg-primary/50" label="Income" />
             <Legend color="bg-accent-foreground" label="Net" line />
           </div>
           <div className="h-48 w-full">
@@ -103,8 +87,8 @@ export default function InsightsTab() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="week" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `${c}${v}`} />
-                <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "0.75rem", fontSize: 12, color: "hsl(var(--foreground))" }} formatter={(v: number, n: string) => [`${c} ${v.toFixed(2)}`, n === "gross" ? "Gross" : "Net"]} />
-                <Bar dataKey="gross" fill="hsl(var(--primary) / 0.35)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "0.75rem", fontSize: 12, color: "hsl(var(--foreground))" }} formatter={(v: number, n: string) => [`${c} ${v.toFixed(2)}`, n === "income" ? "Income" : "Net"]} />
+                <Bar dataKey="income" fill="hsl(var(--primary) / 0.35)" radius={[4, 4, 0, 0]} maxBarSize={28} />
                 <Line dataKey="net" type="monotone" stroke="hsl(var(--accent-foreground))" strokeWidth={2} dot={{ r: 3, fill: "hsl(var(--accent-foreground))", stroke: "hsl(var(--card))", strokeWidth: 2 }} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -118,7 +102,7 @@ export default function InsightsTab() {
         </button>
         <div className="text-center">
           <p className="text-sm font-semibold">{MONTH_NAMES[currentMonth.month]} {currentMonth.year}</p>
-          <p className="text-xs text-muted-foreground">{activeDays.length} active days</p>
+          <p className="text-xs text-muted-foreground">{monthStats.activeDays} active days</p>
         </div>
         <button onClick={() => navigate(1)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground hover:bg-muted transition-colors">
           <ChevronRight className="h-4 w-4" />
@@ -126,13 +110,13 @@ export default function InsightsTab() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <StatCard icon={<DollarSign className="h-4 w-4" />} label="Monthly Gross" value={`${c} ${monthGross.toFixed(2)}`} />
-        <StatCard icon={<BarChart3 className="h-4 w-4" />} label="Total Expenses" value={`${c} ${monthExpenses.toFixed(2)}`} negative />
-        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Monthly Profit" value={`${c} ${monthProfit.toFixed(2)}`} highlight positive={monthProfit >= 0} />
-        <StatCard icon={<Calendar className="h-4 w-4" />} label="Avg Daily Profit" value={`${c} ${avgDailyProfit.toFixed(2)}`} />
+        <StatCard icon={<DollarSign className="h-4 w-4" />} label="Monthly Income" value={`${c} ${monthStats.totalIncome.toFixed(2)}`} />
+        <StatCard icon={<BarChart3 className="h-4 w-4" />} label="Total Expenses" value={`${c} ${monthStats.totalExpenses.toFixed(2)}`} negative />
+        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Monthly Profit" value={`${c} ${monthStats.totalNet.toFixed(2)}`} highlight positive={monthStats.totalNet >= 0} />
+        <StatCard icon={<Calendar className="h-4 w-4" />} label="Avg Daily Profit" value={`${c} ${monthStats.avgDailyProfit.toFixed(2)}`} />
       </div>
 
-      {activeDays.length > 0 && (
+      {monthStats.activeDays > 0 && (
         <div className="grid grid-cols-2 gap-3">
           {bestDay && (
             <div className="rounded-2xl bg-primary/10 border border-primary/20 p-4">
@@ -141,7 +125,7 @@ export default function InsightsTab() {
                 <span className="text-xs font-semibold uppercase tracking-wider">Best Day</span>
               </div>
               <p className="text-sm font-medium">{fmtDay(bestDay)}</p>
-              <p className="font-mono text-base font-bold text-primary">{c} {netEarning(bestDay.data).toFixed(2)}</p>
+              <p className="font-mono text-base font-bold text-primary">{c} {dayNetProfit(bestDay.data).toFixed(2)}</p>
             </div>
           )}
           {worstDay && (
@@ -151,7 +135,7 @@ export default function InsightsTab() {
                 <span className="text-xs font-semibold uppercase tracking-wider">Worst Day</span>
               </div>
               <p className="text-sm font-medium">{fmtDay(worstDay)}</p>
-              <p className="font-mono text-base font-bold text-destructive">{c} {netEarning(worstDay.data).toFixed(2)}</p>
+              <p className="font-mono text-base font-bold text-destructive">{c} {dayNetProfit(worstDay.data).toFixed(2)}</p>
             </div>
           )}
         </div>
@@ -159,7 +143,7 @@ export default function InsightsTab() {
 
       <div className="rounded-2xl bg-card p-4">
         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Daily Profit — {MONTH_NAMES[currentMonth.month]}</h2>
-        {activeDays.length > 0 ? (
+        {monthStats.activeDays > 0 ? (
           <div className="h-48 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthChartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
