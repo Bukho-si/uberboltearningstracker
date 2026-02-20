@@ -28,12 +28,18 @@ export interface AppSettings {
   weeklyTarget: number;
   dailyTarget: number;
   currency: string;
+  driverName: string;
+  vehicleType: string;
+  platform: string;
 }
 
 export const defaultSettings: AppSettings = {
   weeklyTarget: 0,
   dailyTarget: 0,
   currency: "R",
+  driverName: "",
+  vehicleType: "",
+  platform: "",
 };
 
 export function loadData(): Record<string, DayData[]> {
