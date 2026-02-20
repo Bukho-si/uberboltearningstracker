@@ -78,6 +78,7 @@ export default function Signup() {
           </div>
           <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
             <p>This app is independent and not connected to Uber, Bolt or any platform.</p>
+            <p>We do not request passwords or access to any driver platform.</p>
             <p>For added peace of mind, you may use a secondary phone number or email address that is not linked to your driver account.</p>
             <p>Your earnings data remains stored locally on your device.</p>
           </div>
