@@ -4,15 +4,16 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, BarChart,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
-import {
-  DayData, totalExpenses, netEarning, loadData, emptyWeek,
-  DAYS, formatDate, loadSettings
-} from "@/lib/earnings";
+import type { Day } from "@/lib/models";
+import { DAYS } from "@/lib/models";
+import { totalExpenses, netEarning, formatDate, weekSummary } from "@/lib/calculations";
+import { loadWeeks, loadSettings } from "@/lib/store";
+import { emptyWeek } from "@/lib/models";
 
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-function getAllDaysInMonth(year: number, month: number, dataMap: Record<string, DayData[]>) {
-  const days: { date: Date; data: DayData }[] = [];
+function getAllDaysInMonth(year: number, month: number, weeks: Record<string, { days: Day[] }>) {
+  const days: { date: Date; data: Day }[] = [];
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
   for (let d = new Date(firstDay); d <= lastDay; d.setDate(d.getDate() + 1)) {
@@ -22,25 +23,22 @@ function getAllDaysInMonth(year: number, month: number, dataMap: Record<string, 
     weekStart.setDate(weekStart.getDate() - dayOfWeek);
     weekStart.setHours(0, 0, 0, 0);
     const weekKey = weekStart.toISOString().split("T")[0];
-    const weekData = dataMap[weekKey] || emptyWeek();
-    days.push({ date: current, data: weekData[dayOfWeek] });
+    const week = weeks[weekKey] || emptyWeek(weekKey);
+    days.push({ date: current, data: week.days[dayOfWeek] });
   }
   return days;
 }
 
-// Get weekly net profits for the trend chart
-function getWeeklyTrends(dataMap: Record<string, DayData[]>) {
-  const keys = Object.keys(dataMap).sort().slice(-8); // last 8 weeks
+function getWeeklyTrends(weeks: Record<string, { days: Day[], id: string }>) {
+  const keys = Object.keys(weeks).sort().slice(-8);
   return keys.map((key) => {
-    const wd = dataMap[key] || emptyWeek();
-    const gross = wd.reduce((a, d) => a + d.gross, 0);
-    const pvt = wd.reduce((a, d) => a + (d.privateTrips || 0), 0);
-    const exp = wd.reduce((a, d) => a + totalExpenses(d), 0);
+    const w = weeks[key];
+    const s = weekSummary(w as any);
     const start = new Date(key + "T00:00:00");
     return {
       week: `${start.getDate()}/${start.getMonth() + 1}`,
-      gross,
-      net: gross + pvt - exp,
+      gross: s.totalGross,
+      net: s.totalNet,
     };
   });
 }
@@ -51,15 +49,15 @@ export default function InsightsTab() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
 
-  const dataMap = loadData();
+  const weeks = loadWeeks();
   const settings = loadSettings();
   const c = settings.currency;
 
-  const allDays = useMemo(() => getAllDaysInMonth(currentMonth.year, currentMonth.month, dataMap), [currentMonth]);
+  const allDays = useMemo(() => getAllDaysInMonth(currentMonth.year, currentMonth.month, weeks), [currentMonth]);
   const activeDays = allDays.filter((d) => d.data.gross > 0);
   const monthGross = allDays.reduce((a, d) => a + d.data.gross, 0);
-  const monthPvt = allDays.reduce((a, d) => a + (d.data.privateTrips || 0), 0);
-  const monthExpenses = allDays.reduce((a, d) => a + totalExpenses(d.data), 0);
+  const monthPvt = allDays.reduce((a, d) => a + d.data.privateTrips, 0);
+  const monthExpenses = allDays.reduce((a, d) => a + totalExpenses(d.data.expenses), 0);
   const monthProfit = monthGross + monthPvt - monthExpenses;
   const avgDailyProfit = activeDays.length > 0 ? monthProfit / activeDays.length : 0;
 
@@ -73,7 +71,7 @@ export default function InsightsTab() {
     return activeDays.reduce((worst, d) => netEarning(d.data) < netEarning(worst.data) ? d : worst);
   }, [activeDays]);
 
-  const weeklyTrends = useMemo(() => getWeeklyTrends(dataMap), []);
+  const weeklyTrends = useMemo(() => getWeeklyTrends(weeks), []);
   const monthChartData = useMemo(() => allDays.map((d) => ({ day: d.date.getDate(), profit: netEarning(d.data) })), [allDays]);
 
   function navigate(dir: -1 | 1) {
@@ -92,7 +90,6 @@ export default function InsightsTab() {
 
   return (
     <div className="space-y-5">
-      {/* Weekly Trend */}
       {weeklyTrends.length > 1 && (
         <div className="rounded-2xl bg-card p-4">
           <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Weekly Trend</h2>
@@ -115,7 +112,6 @@ export default function InsightsTab() {
         </div>
       )}
 
-      {/* Monthly Header */}
       <div className="flex items-center justify-between rounded-2xl bg-card p-4">
         <button onClick={() => navigate(-1)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground hover:bg-muted transition-colors">
           <ChevronLeft className="h-4 w-4" />
@@ -129,7 +125,6 @@ export default function InsightsTab() {
         </button>
       </div>
 
-      {/* Monthly Stats */}
       <div className="grid grid-cols-2 gap-3">
         <StatCard icon={<DollarSign className="h-4 w-4" />} label="Monthly Gross" value={`${c} ${monthGross.toFixed(2)}`} />
         <StatCard icon={<BarChart3 className="h-4 w-4" />} label="Total Expenses" value={`${c} ${monthExpenses.toFixed(2)}`} negative />
@@ -137,7 +132,6 @@ export default function InsightsTab() {
         <StatCard icon={<Calendar className="h-4 w-4" />} label="Avg Daily Profit" value={`${c} ${avgDailyProfit.toFixed(2)}`} />
       </div>
 
-      {/* Best & Worst */}
       {activeDays.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
           {bestDay && (
@@ -163,7 +157,6 @@ export default function InsightsTab() {
         </div>
       )}
 
-      {/* Monthly Profit Chart */}
       <div className="rounded-2xl bg-card p-4">
         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Daily Profit — {MONTH_NAMES[currentMonth.month]}</h2>
         {activeDays.length > 0 ? (

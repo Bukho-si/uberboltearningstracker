@@ -1,18 +1,14 @@
 import { useMemo } from "react";
 import {
-  ResponsiveContainer,
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
+  ResponsiveContainer, ComposedChart, Bar, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
-import { DayData, totalExpenses, SHORT_DAYS } from "@/lib/earnings";
+import type { Day } from "@/lib/models";
+import { SHORT_DAYS } from "@/lib/models";
+import { totalExpenses } from "@/lib/calculations";
 
 interface Props {
-  weekData: DayData[];
+  weekData: Day[];
 }
 
 export default function EarningsChart({ weekData }: Props) {
@@ -21,7 +17,7 @@ export default function EarningsChart({ weekData }: Props) {
       weekData.map((d, i) => ({
         day: SHORT_DAYS[i],
         gross: d.gross,
-        net: d.gross + (d.privateTrips || 0) - totalExpenses(d),
+        net: d.gross + d.privateTrips - totalExpenses(d.expenses),
       })),
     [weekData]
   );

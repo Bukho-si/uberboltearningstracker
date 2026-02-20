@@ -1,24 +1,23 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
-import {
-  DayData, totalExpenses, netEarning, loadData, emptyWeek,
-  getWeekLabel, loadSettings
-} from "@/lib/earnings";
+import type { Week } from "@/lib/models";
+import { totalExpenses, weekSummary, getWeekLabel } from "@/lib/calculations";
+import { loadWeeks, loadSettings } from "@/lib/store";
 
 interface Props {
   onSelectWeek?: (weekKey: string) => void;
 }
 
 export default function HistoryTab({ onSelectWeek }: Props) {
-  const dataMap = loadData();
+  const weeks = loadWeeks();
   const settings = loadSettings();
   const c = settings.currency;
 
   const savedWeeks = useMemo(() => {
-    return Object.keys(dataMap)
-      .filter((k) => dataMap[k].some((d) => d.gross > 0 || totalExpenses(d) > 0 || d.target > 0))
-      .sort((a, b) => b.localeCompare(a));
-  }, [dataMap]);
+    return Object.entries(weeks)
+      .filter(([, w]) => w.days.some((d) => d.gross > 0 || totalExpenses(d.expenses) > 0 || d.target > 0))
+      .sort(([a], [b]) => b.localeCompare(a));
+  }, [weeks]);
 
   if (savedWeeks.length === 0) {
     return (
@@ -33,14 +32,8 @@ export default function HistoryTab({ onSelectWeek }: Props) {
     <div className="space-y-3">
       <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saved Weeks ({savedWeeks.length})</h2>
       <div className="space-y-2">
-        {savedWeeks.map((key) => {
-          const wd = dataMap[key] || emptyWeek();
-          const gross = wd.reduce((a, d) => a + d.gross, 0);
-          const pvt = wd.reduce((a, d) => a + (d.privateTrips || 0), 0);
-          const exp = wd.reduce((a, d) => a + totalExpenses(d), 0);
-          const net = gross + pvt - exp;
-          const days = wd.filter((d) => d.gross > 0).length;
-
+        {savedWeeks.map(([key, week]) => {
+          const s = weekSummary(week);
           return (
             <button
               key={key}
@@ -50,12 +43,12 @@ export default function HistoryTab({ onSelectWeek }: Props) {
               <div className="flex-1">
                 <p className="text-sm font-semibold">{getWeekLabel(key)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {days} day{days !== 1 ? "s" : ""} • Gross: {c} {gross.toFixed(2)} • Exp: {c} {exp.toFixed(2)}
+                  {s.activeDays} day{s.activeDays !== 1 ? "s" : ""} • Gross: {c} {s.totalGross.toFixed(2)} • Exp: {c} {s.totalExp.toFixed(2)}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
-                  {c} {net.toFixed(2)}
+                <span className={`font-mono text-sm font-bold ${s.totalNet >= 0 ? "text-primary" : "text-destructive"}`}>
+                  {c} {s.totalNet.toFixed(2)}
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </div>
