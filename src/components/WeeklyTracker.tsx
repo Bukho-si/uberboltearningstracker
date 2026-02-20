@@ -1,57 +1,11 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi } from "lucide-react";
+import { ChevronLeft, ChevronRight, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi } from "lucide-react";
 import EarningsChart from "./EarningsChart";
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-
-interface DayData {
-  target: number;
-  gross: number;
-  fuel: number;
-  food: number;
-  data: number;
-  carWash: number;
-  maintenance: number;
-  other: number;
-}
-
-function totalExpenses(d: DayData): number {
-  return d.fuel + d.food + d.data + d.carWash + d.maintenance + d.other;
-}
-
-const emptyDay = (): DayData => ({ target: 0, gross: 0, fuel: 0, food: 0, data: 0, carWash: 0, maintenance: 0, other: 0 });
-const emptyWeek = (): DayData[] => Array.from({ length: 7 }, emptyDay);
-
-function getWeekStart(date: Date): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() - d.getDay());
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function formatDate(date: Date): string {
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-function getWeekKey(weekStart: Date): string {
-  return weekStart.toISOString().split("T")[0];
-}
-
-function netEarning(d: DayData): number {
-  return d.gross - totalExpenses(d);
-}
-
-const STORAGE_KEY = "driver-earnings-data";
-
-function loadData(): Record<string, DayData[]> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
+import {
+  DayData, totalExpenses, netEarning, emptyDay, emptyWeek,
+  STORAGE_KEY, loadData, getWeekStart, formatDate, getWeekKey,
+  DAYS, SHORT_DAYS
+} from "@/lib/earnings";
 
 export default function WeeklyTracker() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
@@ -157,27 +111,17 @@ export default function WeeklyTracker() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="mx-auto max-w-2xl space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-              <Car className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">Driver Earnings</h1>
-              <p className="text-sm text-muted-foreground">Weekly tracker</p>
-            </div>
-          </div>
-          <button
-            onClick={startNewWeek}
-            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">New Week</span>
-          </button>
-        </div>
+    <div className="space-y-6">
+      {/* New Week + Week Navigator */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={startNewWeek}
+          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          <Plus className="h-4 w-4" />
+          <span className="hidden sm:inline">New Week</span>
+        </button>
+      </div>
 
         {/* Week History Dropdown */}
         {savedWeeks.length > 0 && (
@@ -401,7 +345,6 @@ export default function WeeklyTracker() {
         <p className="text-center text-xs text-muted-foreground">
           {activeDays} of 7 days logged
         </p>
-      </div>
     </div>
   );
 }
