@@ -14,7 +14,15 @@ interface DayData {
   target: number;
   gross: number;
   fuel: number;
-  foodData: number;
+  food: number;
+  data: number;
+  carWash: number;
+  maintenance: number;
+  other: number;
+}
+
+function totalExpenses(d: DayData): number {
+  return d.fuel + d.food + d.data + d.carWash + d.maintenance + d.other;
 }
 
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -29,7 +37,7 @@ export default function EarningsChart({ weekData }: Props) {
       weekData.map((d, i) => ({
         day: SHORT_DAYS[i],
         gross: d.gross,
-        net: d.gross - d.fuel - d.foodData,
+        net: d.gross - totalExpenses(d),
       })),
     [weekData]
   );

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi } from "lucide-react";
 import EarningsChart from "./EarningsChart";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -9,10 +9,18 @@ interface DayData {
   target: number;
   gross: number;
   fuel: number;
-  foodData: number;
+  food: number;
+  data: number;
+  carWash: number;
+  maintenance: number;
+  other: number;
 }
 
-const emptyDay = (): DayData => ({ target: 0, gross: 0, fuel: 0, foodData: 0 });
+function totalExpenses(d: DayData): number {
+  return d.fuel + d.food + d.data + d.carWash + d.maintenance + d.other;
+}
+
+const emptyDay = (): DayData => ({ target: 0, gross: 0, fuel: 0, food: 0, data: 0, carWash: 0, maintenance: 0, other: 0 });
 const emptyWeek = (): DayData[] => Array.from({ length: 7 }, emptyDay);
 
 function getWeekStart(date: Date): Date {
@@ -31,7 +39,7 @@ function getWeekKey(weekStart: Date): string {
 }
 
 function netEarning(d: DayData): number {
-  return d.gross - d.fuel - d.foodData;
+  return d.gross - totalExpenses(d);
 }
 
 const STORAGE_KEY = "driver-earnings-data";
@@ -83,8 +91,13 @@ export default function WeeklyTracker() {
 
   const totalGross = weekData.reduce((a, d) => a + d.gross, 0);
   const totalFuel = weekData.reduce((a, d) => a + d.fuel, 0);
-  const totalFoodData = weekData.reduce((a, d) => a + d.foodData, 0);
-  const totalNet = totalGross - totalFuel - totalFoodData;
+  const totalFood = weekData.reduce((a, d) => a + d.food, 0);
+  const totalData = weekData.reduce((a, d) => a + d.data, 0);
+  const totalCarWash = weekData.reduce((a, d) => a + d.carWash, 0);
+  const totalMaintenance = weekData.reduce((a, d) => a + d.maintenance, 0);
+  const totalOther = weekData.reduce((a, d) => a + d.other, 0);
+  const totalExp = totalFuel + totalFood + totalData + totalCarWash + totalMaintenance + totalOther;
+  const totalNet = totalGross - totalExp;
   const totalTarget = weekData.reduce((a, d) => a + d.target, 0);
   const activeDays = weekData.filter((d) => d.gross > 0).length;
 
@@ -112,7 +125,7 @@ export default function WeeklyTracker() {
   // Get all saved weeks sorted descending
   const savedWeeks = useMemo(() => {
     return Object.keys(dataMap)
-      .filter((k) => dataMap[k].some((d) => d.gross > 0 || d.fuel > 0 || d.foodData > 0 || d.target > 0))
+      .filter((k) => dataMap[k].some((d) => d.gross > 0 || d.fuel > 0 || d.food > 0 || d.target > 0))
       .sort((a, b) => b.localeCompare(a));
   }, [dataMap]);
 
@@ -184,7 +197,7 @@ export default function WeeklyTracker() {
                 {savedWeeks.map((key) => {
                   const wd = dataMap[key] || emptyWeek();
                   const gross = wd.reduce((a, d) => a + d.gross, 0);
-                  const net = gross - wd.reduce((a, d) => a + d.fuel + d.foodData, 0);
+                  const net = gross - wd.reduce((a, d) => a + totalExpenses(d), 0);
                   const active = key === weekKey;
                   return (
                     <button
@@ -243,7 +256,7 @@ export default function WeeklyTracker() {
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <SummaryItem label="Gross Target" value={totalTarget} />
             <SummaryItem label="Actual Gross" value={totalGross} />
-            <SummaryItem label="Total Expenses" value={totalFuel + totalFoodData} negative />
+            <SummaryItem label="Total Expenses" value={totalExp} negative />
             <SummaryItem label="Net Profit" value={totalNet} highlight positive={totalNet >= 0} />
           </div>
 
@@ -257,7 +270,7 @@ export default function WeeklyTracker() {
             <ProgressRow
               label="Profit Progress"
               current={totalNet}
-              target={totalTarget > 0 ? totalTarget - (totalFuel + totalFoodData) : 0}
+              target={totalTarget > 0 ? totalTarget - totalExp : 0}
             />
           </div>
         </div>
@@ -276,7 +289,7 @@ export default function WeeklyTracker() {
               const isExpanded = expandedDay === i;
               const d = weekData[i];
               const net = netEarning(d);
-              const hasData = d.gross > 0 || d.fuel > 0 || d.foodData > 0 || d.target > 0;
+              const hasData = d.gross > 0 || totalExpenses(d) > 0 || d.target > 0;
 
               return (
                 <div key={day}>
@@ -331,24 +344,14 @@ export default function WeeklyTracker() {
                         value={d.gross}
                         onChange={(v) => updateField(i, "gross", v)}
                       />
-                      <InputRow
-                        icon={<Fuel className="h-3.5 w-3.5" />}
-                        label="Fuel"
-                        value={d.fuel}
-                        onChange={(v) => updateField(i, "fuel", v)}
-                      />
-                      <InputRow
-                        icon={<Utensils className="h-3.5 w-3.5" />}
-                        label="Food & Data"
-                        value={d.foodData}
-                        onChange={(v) => updateField(i, "foodData", v)}
-                      />
+                      {/* Collapsible Expenses */}
+                      <ExpenseSection d={d} dayIndex={i} updateField={updateField} />
                       {/* Calculated Fields */}
                       <div className="space-y-2 pt-2 border-t border-border">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-semibold text-muted-foreground">Total Expenses</span>
                           <span className="font-mono text-sm font-semibold text-destructive">
-                            R {(d.fuel + d.foodData).toFixed(2)}
+                            R {totalExpenses(d).toFixed(2)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
@@ -378,8 +381,12 @@ export default function WeeklyTracker() {
             <TotalRow label="Total Target" value={totalTarget} />
             <TotalRow label="Total Gross" value={totalGross} />
             <TotalRow label="Total Fuel" value={totalFuel} negative />
-            <TotalRow label="Total Food & Data" value={totalFoodData} negative />
-            <TotalRow label="Total Expenses" value={totalFuel + totalFoodData} negative />
+            <TotalRow label="Total Food" value={totalFood} negative />
+            <TotalRow label="Total Data" value={totalData} negative />
+            <TotalRow label="Total Car Wash" value={totalCarWash} negative />
+            <TotalRow label="Total Maintenance" value={totalMaintenance} negative />
+            <TotalRow label="Total Other" value={totalOther} negative />
+            <TotalRow label="Total Expenses" value={totalExp} negative />
             <div className="border-t border-primary/20 pt-2 mt-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-primary">Total Net Profit</span>
@@ -507,6 +514,77 @@ function ProgressRow({
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
       </div>
+    </div>
+  );
+}
+
+function ExpenseSection({
+  d,
+  dayIndex,
+  updateField,
+}: {
+  d: DayData;
+  dayIndex: number;
+  updateField: (dayIndex: number, field: keyof DayData, value: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const exp = totalExpenses(d);
+
+  return (
+    <div className="rounded-xl border border-border overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-secondary/50"
+      >
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+          <span className="text-sm font-medium">Expenses</span>
+        </div>
+        <span className={`font-mono text-sm font-semibold ${exp > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+          R {exp.toFixed(2)}
+        </span>
+      </button>
+      {open && (
+        <div className="border-t border-border bg-secondary/20 px-3 py-3 space-y-3">
+          <InputRow
+            icon={<Fuel className="h-3.5 w-3.5" />}
+            label="Fuel"
+            value={d.fuel}
+            onChange={(v) => updateField(dayIndex, "fuel", v)}
+          />
+          <InputRow
+            icon={<Utensils className="h-3.5 w-3.5" />}
+            label="Food"
+            value={d.food}
+            onChange={(v) => updateField(dayIndex, "food", v)}
+          />
+          <InputRow
+            icon={<Wifi className="h-3.5 w-3.5" />}
+            label="Data"
+            value={d.data}
+            onChange={(v) => updateField(dayIndex, "data", v)}
+          />
+          <InputRow
+            icon={<Droplets className="h-3.5 w-3.5" />}
+            label="Car Wash"
+            value={d.carWash}
+            onChange={(v) => updateField(dayIndex, "carWash", v)}
+          />
+          <InputRow
+            icon={<Wrench className="h-3.5 w-3.5" />}
+            label="Maintenance"
+            value={d.maintenance}
+            onChange={(v) => updateField(dayIndex, "maintenance", v)}
+          />
+          <InputRow
+            icon={<MoreHorizontal className="h-3.5 w-3.5" />}
+            label="Other"
+            value={d.other}
+            onChange={(v) => updateField(dayIndex, "other", v)}
+          />
+        </div>
+      )}
     </div>
   );
 }
