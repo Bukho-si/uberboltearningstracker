@@ -377,10 +377,10 @@ function EntryRow({
           onChange={(e) => onLabelChange(e.target.value)}
           placeholder="Label"
           list="suggestions"
-          className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+          className="flex-1 rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
         />
         <div className="relative flex-1">
-          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-mono">{c}</span>
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-mono">{c}</span>
           <input
             type="number"
             inputMode="decimal"
@@ -389,10 +389,10 @@ function EntryRow({
             value={amount || ""}
             onChange={(e) => onAmountChange(parseFloat(e.target.value) || 0)}
             placeholder="0.00"
-            className="w-full rounded-lg border border-border bg-background py-1.5 pl-7 pr-2 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+            className="w-full rounded-lg border border-border bg-background py-2.5 pl-7 pr-2 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
           />
         </div>
-        <button onClick={onRemove} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+        <button onClick={onRemove} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -401,7 +401,7 @@ function EntryRow({
         value={notes}
         onChange={(e) => onNotesChange(e.target.value)}
         placeholder="Notes (optional)"
-        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
       />
     </div>
   );
