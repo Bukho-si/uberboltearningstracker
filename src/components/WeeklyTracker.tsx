@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi } from "lucide-react";
+import { ChevronLeft, ChevronRight, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi, UserCheck } from "lucide-react";
 import EarningsChart from "./EarningsChart";
 import {
   DayData, totalExpenses, netEarning, emptyDay, emptyWeek,
@@ -44,6 +44,7 @@ export default function WeeklyTracker() {
   const weekEndDate = weekDates[6];
 
   const totalGross = weekData.reduce((a, d) => a + d.gross, 0);
+  const totalPrivateTrips = weekData.reduce((a, d) => a + (d.privateTrips || 0), 0);
   const totalFuel = weekData.reduce((a, d) => a + d.fuel, 0);
   const totalFood = weekData.reduce((a, d) => a + d.food, 0);
   const totalData = weekData.reduce((a, d) => a + d.data, 0);
@@ -51,7 +52,7 @@ export default function WeeklyTracker() {
   const totalMaintenance = weekData.reduce((a, d) => a + d.maintenance, 0);
   const totalOther = weekData.reduce((a, d) => a + d.other, 0);
   const totalExp = totalFuel + totalFood + totalData + totalCarWash + totalMaintenance + totalOther;
-  const totalNet = totalGross - totalExp;
+  const totalNet = totalGross + totalPrivateTrips - totalExp;
   const totalTarget = weekData.reduce((a, d) => a + d.target, 0);
   const activeDays = weekData.filter((d) => d.gross > 0).length;
 
@@ -288,6 +289,12 @@ export default function WeeklyTracker() {
                         value={d.gross}
                         onChange={(v) => updateField(i, "gross", v)}
                       />
+                      <InputRow
+                        icon={<UserCheck className="h-3.5 w-3.5" />}
+                        label="Private Trips"
+                        value={d.privateTrips}
+                        onChange={(v) => updateField(i, "privateTrips", v)}
+                      />
                       {/* Collapsible Expenses */}
                       <ExpenseSection d={d} dayIndex={i} updateField={updateField} />
                       {/* Calculated Fields */}
@@ -324,6 +331,7 @@ export default function WeeklyTracker() {
             <h3 className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Weekly Totals</h3>
             <TotalRow label="Total Target" value={totalTarget} />
             <TotalRow label="Total Gross" value={totalGross} />
+            <TotalRow label="Total Private Trips" value={totalPrivateTrips} />
             <TotalRow label="Total Fuel" value={totalFuel} negative />
             <TotalRow label="Total Food" value={totalFood} negative />
             <TotalRow label="Total Data" value={totalData} negative />

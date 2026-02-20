@@ -1,6 +1,7 @@
 export interface DayData {
   target: number;
   gross: number;
+  privateTrips: number;
   fuel: number;
   food: number;
   data: number;
@@ -14,10 +15,10 @@ export function totalExpenses(d: DayData): number {
 }
 
 export function netEarning(d: DayData): number {
-  return d.gross - totalExpenses(d);
+  return d.gross + (d.privateTrips || 0) - totalExpenses(d);
 }
 
-export const emptyDay = (): DayData => ({ target: 0, gross: 0, fuel: 0, food: 0, data: 0, carWash: 0, maintenance: 0, other: 0 });
+export const emptyDay = (): DayData => ({ target: 0, gross: 0, privateTrips: 0, fuel: 0, food: 0, data: 0, carWash: 0, maintenance: 0, other: 0 });
 export const emptyWeek = (): DayData[] => Array.from({ length: 7 }, emptyDay);
 
 export const STORAGE_KEY = "driver-earnings-data";
