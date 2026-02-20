@@ -101,8 +101,8 @@ export const defaultSettings: AppSettings = {
 
 // ─── Constants ───
 
-export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-export const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+export const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 export const PLATFORM_SUGGESTIONS = ["Uber", "Bolt", "InDrive", "Private"] as const;
 export const EXPENSE_CATEGORIES = ["Fuel", "Food", "Data", "Car Wash", "Maintenance", "Other"] as const;
