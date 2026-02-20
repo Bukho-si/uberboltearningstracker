@@ -7,6 +7,9 @@ export interface Driver {
   name: string;
   gig_type: string;           // e.g. "Ride-hailing", "Delivery", "Both"
   default_weekly_target: number;
+  weekly_cashup: number;          // e.g. owner payout per week
+  monthly_installment: number;    // vehicle finance per month
+  insurance_monthly: number;      // insurance per month
 }
 
 export interface Week {
@@ -53,6 +56,9 @@ export const createDriver = (partial?: Partial<Driver>): Driver => ({
   name: partial?.name ?? "",
   gig_type: partial?.gig_type ?? "",
   default_weekly_target: partial?.default_weekly_target ?? 0,
+  weekly_cashup: partial?.weekly_cashup ?? 0,
+  monthly_installment: partial?.monthly_installment ?? 0,
+  insurance_monthly: partial?.insurance_monthly ?? 0,
 });
 
 export const createIncomeEntry = (day_id: string, partial?: Partial<IncomeEntry>): IncomeEntry => ({
