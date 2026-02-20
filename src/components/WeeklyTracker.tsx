@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { TrendingUp, Calendar, ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote } from "lucide-react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote } from "lucide-react";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -33,10 +33,26 @@ function netEarning(d: DayData): number {
   return d.gross - d.fuel - d.foodData;
 }
 
+const STORAGE_KEY = "driver-earnings-data";
+
+function loadData(): Record<string, DayData[]> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function WeeklyTracker() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [dataMap, setDataMap] = useState<Record<string, DayData[]>>({});
+  const [dataMap, setDataMap] = useState<Record<string, DayData[]>>(loadData);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
+
+  // Persist to localStorage on every change
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataMap));
+  }, [dataMap]);
 
   const weekKey = getWeekKey(currentWeekStart);
   const weekData = dataMap[weekKey] || emptyWeek();
@@ -288,47 +304,28 @@ function InputRow({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-2 text-muted-foreground">
         {icon}
-        <span className="text-xs font-medium">{label}</span>
+        <span className="text-sm font-medium">{label}</span>
       </div>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R</span>
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">R</span>
         <input
           type="number"
+          inputMode="decimal"
           min="0"
           step="0.01"
           value={value || ""}
           onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
           placeholder="0.00"
-          className="w-28 rounded-lg border border-border bg-background py-2 pl-7 pr-3 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
+          className="w-full sm:w-36 rounded-xl border border-border bg-background py-3 pl-9 pr-4 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"
         />
       </div>
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  highlight,
-  positive,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-  positive?: boolean;
-}) {
-  return (
-    <div className={`rounded-2xl p-4 ${highlight ? "bg-primary/10 border border-primary/20" : "bg-card"}`}>
-      <p className={`font-mono text-base font-bold ${highlight ? (positive ? "text-primary" : "text-destructive") : "text-foreground"}`}>
-        {value}
-      </p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
-  );
-}
 
 function TotalRow({ label, value, negative }: { label: string; value: number; negative?: boolean }) {
   return (
