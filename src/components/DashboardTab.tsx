@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Plus, ChevronDown, Trash2, Banknote, Receipt, X } from "lucide-react";
 import EarningsChart from "./EarningsChart";
 import SignupPromptModal from "./SignupPromptModal";
@@ -9,6 +10,7 @@ import { dayTotalIncome, dayTotalExpenses, dayNetProfit, dayHasData, weekSummary
 import { loadWeeks, getWeek, saveWeek, loadSettings, loadDriver, invalidateCache, shouldShowSignupPrompt, dismissSignupPrompt } from "@/lib/store";
 
 export default function DashboardTab() {
+  const navigate = useNavigate();
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [weekVersion, setWeekVersion] = useState(0); // triggers re-read
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
@@ -233,7 +235,7 @@ export default function DashboardTab() {
         }}
         onSignup={() => {
           setShowSignupModal(false);
-          // TODO: navigate to signup page when created
+          navigate("/signup");
         }}
       />
     </div>
