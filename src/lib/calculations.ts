@@ -95,7 +95,10 @@ export function bestAndWorstDays(days: { date: Date; data: Day }[]) {
 
 export function getWeekStart(date: Date): Date {
   const d = new Date(date);
-  d.setDate(d.getDate() - d.getDay());
+  const day = d.getDay();
+  // Monday = 1, so shift back to Monday (Sunday becomes 6 days back)
+  const diff = day === 0 ? 6 : day - 1;
+  d.setDate(d.getDate() - diff);
   d.setHours(0, 0, 0, 0);
   return d;
 }
