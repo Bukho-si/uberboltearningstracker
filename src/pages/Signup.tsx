@@ -70,6 +70,19 @@ export default function Signup() {
       </div>
 
       <form onSubmit={handleSubmit} className="mx-auto max-w-2xl px-4 py-5 space-y-4">
+        {/* Privacy Disclaimer */}
+        <div className="rounded-xl bg-secondary/50 px-4 py-3.5 space-y-2">
+          <div className="flex items-center gap-2">
+            <Info className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <span className="text-xs font-semibold text-muted-foreground">Privacy & Safety Notice</span>
+          </div>
+          <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+            <p>This app is independent and not connected to Uber, Bolt or any platform.</p>
+            <p>For added peace of mind, you may use a secondary phone number or email address that is not linked to your driver account.</p>
+            <p>Your earnings data remains stored locally on your device.</p>
+          </div>
+        </div>
+
         {/* Full Name */}
         <FieldGroup label="Full Name" required>
           <input type="text" value={form.full_name} onChange={(e) => update("full_name", e.target.value)} placeholder="Your full name"
@@ -127,18 +140,6 @@ export default function Signup() {
           </span>
         </label>
 
-        {/* Privacy Disclaimer */}
-        <div className="rounded-xl bg-secondary/50 px-4 py-3.5 space-y-2">
-          <div className="flex items-center gap-2">
-            <Info className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="text-xs font-semibold text-muted-foreground">Privacy & Safety Notice</span>
-          </div>
-          <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
-            <p>This app is independent and not connected to Uber, Bolt or any platform.</p>
-            <p>For added peace of mind, you may use a secondary phone number or email address that is not linked to your driver account.</p>
-            <p>Your earnings data remains stored locally on your device.</p>
-          </div>
-        </div>
 
         {/* Submit */}
         <button type="submit" disabled={!canSubmit || loading}
