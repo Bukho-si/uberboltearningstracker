@@ -1,7 +1,7 @@
 // ─── Pure Calculation Functions ───
 // All totals computed dynamically from entries. Nothing pre-calculated.
 
-import type { Day, Week, IncomeEntry, ExpenseEntry } from "./models";
+import type { Day, Week, Driver } from "./models";
 
 // ─── Day-level calculations ───
 
@@ -89,6 +89,20 @@ export function bestAndWorstDays(days: { date: Date; data: Day }[]) {
   const best = active.reduce((b, d) => dayNetProfit(d.data) > dayNetProfit(b.data) ? d : b);
   const worst = active.reduce((w, d) => dayNetProfit(d.data) < dayNetProfit(w.data) ? d : w);
   return { best, worst };
+}
+
+// ─── Fixed Cost Calculations ───
+
+export function calculateFixedWeeklyCosts(driver: Driver): number {
+  let total = 0;
+  if (driver.weekly_cashup) total += driver.weekly_cashup;
+  if (driver.monthly_installment) total += driver.monthly_installment / 4.33;
+  if (driver.insurance_monthly) total += driver.insurance_monthly / 4.33;
+  return total;
+}
+
+export function calculateTrueWeeklyProfit(week: Week, driver: Driver): number {
+  return weekNetProfit(week) - calculateFixedWeeklyCosts(driver);
 }
 
 // ─── Date Helpers ───

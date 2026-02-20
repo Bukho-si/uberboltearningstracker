@@ -116,6 +116,13 @@ export default function SettingsTab() {
         </div>
       </Section>
 
+      {/* Fixed Costs */}
+      <Section title="Fixed Costs">
+        <CurrencyRow label="Weekly Cash-up" currency={settings.currency} value={driver.weekly_cashup} onChange={(v) => updateDriver("weekly_cashup", v)} />
+        <CurrencyRow label="Monthly Installment" currency={settings.currency} value={driver.monthly_installment} onChange={(v) => updateDriver("monthly_installment", v)} description="Vehicle finance (÷4.33 for weekly)" />
+        <CurrencyRow label="Monthly Insurance" currency={settings.currency} value={driver.insurance_monthly} onChange={(v) => updateDriver("insurance_monthly", v)} description="Insurance (÷4.33 for weekly)" />
+      </Section>
+
       {/* Currency */}
       <Section title="Currency">
         <div className="flex items-center justify-between py-3">
@@ -166,5 +173,24 @@ function ActionButton({ icon, label, description, onClick }: { icon: React.React
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
     </button>
+  );
+}
+
+function CurrencyRow({ label, currency, value, onChange, description }: { label: string; currency: string; value: number; onChange: (v: number) => void; description?: string }) {
+  return (
+    <div className="flex items-center justify-between py-3">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">{currency}</span>
+        <input type="number" inputMode="decimal" min="0" step="0.01"
+          value={value || ""}
+          onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+          placeholder="0.00"
+          className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
+      </div>
+    </div>
   );
 }
