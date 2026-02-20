@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Car, Target, Fuel, Utensils, Banknote, Plus, History, ChevronDown } from "lucide-react";
+import EarningsChart from "./EarningsChart";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -260,6 +261,9 @@ export default function WeeklyTracker() {
             />
           </div>
         </div>
+
+        {/* Earnings Chart */}
+        <EarningsChart weekData={weekData} />
 
         {/* Weekly Table */}
         <div className="rounded-2xl bg-card overflow-hidden">
