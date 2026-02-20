@@ -252,17 +252,21 @@ export default function WeeklyTracker() {
               );
             })}
           </div>
-          {/* Totals Row */}
-          <div className="border-t border-primary/20 bg-primary/5 px-4 py-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-primary">Week Net Total</span>
-              <span className="font-mono text-lg font-bold text-primary">R {totalNet.toFixed(2)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">Gross: R {totalGross.toFixed(2)}</span>
-              <span className="text-xs text-muted-foreground">
-                Expenses: R {(totalFuel + totalFoodData).toFixed(2)}
-              </span>
+          {/* Weekly Totals */}
+          <div className="border-t border-primary/20 bg-primary/5 px-4 py-4 space-y-2">
+            <h3 className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Weekly Totals</h3>
+            <TotalRow label="Total Target" value={totalTarget} />
+            <TotalRow label="Total Gross" value={totalGross} />
+            <TotalRow label="Total Fuel" value={totalFuel} negative />
+            <TotalRow label="Total Food & Data" value={totalFoodData} negative />
+            <TotalRow label="Total Expenses" value={totalFuel + totalFoodData} negative />
+            <div className="border-t border-primary/20 pt-2 mt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-primary">Total Net Profit</span>
+                <span className={`font-mono text-lg font-bold ${totalNet >= 0 ? "text-primary" : "text-destructive"}`}>
+                  R {totalNet.toFixed(2)}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -325,6 +329,17 @@ function StatCard({
         {value}
       </p>
       <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function TotalRow({ label, value, negative }: { label: string; value: number; negative?: boolean }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={`font-mono text-sm font-medium ${negative ? "text-destructive" : "text-foreground"}`}>
+        R {value.toFixed(2)}
+      </span>
     </div>
   );
 }
