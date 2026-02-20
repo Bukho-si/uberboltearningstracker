@@ -223,12 +223,20 @@ export default function WeeklyTracker() {
                         value={d.foodData}
                         onChange={(v) => updateField(i, "foodData", v)}
                       />
-                      {/* Day Net */}
-                      <div className="flex items-center justify-between pt-2 border-t border-border">
-                        <span className="text-xs font-semibold text-muted-foreground">Net Earnings</span>
-                        <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
-                          R {net.toFixed(2)}
-                        </span>
+                      {/* Calculated Fields */}
+                      <div className="space-y-2 pt-2 border-t border-border">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-muted-foreground">Total Expenses</span>
+                          <span className="font-mono text-sm font-semibold text-destructive">
+                            R {(d.fuel + d.foodData).toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-muted-foreground">Net Profit</span>
+                          <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>
+                            R {net.toFixed(2)}
+                          </span>
+                        </div>
                       </div>
                       {d.target > 0 && (
                         <div className="flex items-center justify-between">
