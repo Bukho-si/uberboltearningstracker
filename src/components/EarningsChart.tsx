@@ -9,23 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
-
-interface DayData {
-  target: number;
-  gross: number;
-  fuel: number;
-  food: number;
-  data: number;
-  carWash: number;
-  maintenance: number;
-  other: number;
-}
-
-function totalExpenses(d: DayData): number {
-  return d.fuel + d.food + d.data + d.carWash + d.maintenance + d.other;
-}
-
-const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { DayData, totalExpenses, SHORT_DAYS } from "@/lib/earnings";
 
 interface Props {
   weekData: DayData[];
@@ -75,56 +59,16 @@ export default function EarningsChart({ weekData }: Props) {
       <div className="h-56 sm:h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="hsl(var(--border))"
-            />
-            <XAxis
-              dataKey="day"
-              tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v: number) => `R${v}`}
-            />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+            <XAxis dataKey="day" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `R${v}`} />
             <Tooltip
-              contentStyle={{
-                backgroundColor: "hsl(var(--card))",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.75rem",
-                fontSize: 13,
-                color: "hsl(var(--foreground))",
-              }}
-              formatter={(value: number, name: string) => [
-                `R ${value.toFixed(2)}`,
-                name === "gross" ? "Gross" : "Net Profit",
-              ]}
+              contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "0.75rem", fontSize: 13, color: "hsl(var(--foreground))" }}
+              formatter={(value: number, name: string) => [`R ${value.toFixed(2)}`, name === "gross" ? "Gross" : "Net Profit"]}
               labelStyle={{ color: "hsl(var(--muted-foreground))", fontWeight: 600 }}
             />
-            <Bar
-              dataKey="gross"
-              fill="hsl(var(--primary) / 0.35)"
-              radius={[6, 6, 0, 0]}
-              maxBarSize={40}
-            />
-            <Line
-              dataKey="net"
-              type="monotone"
-              stroke="hsl(var(--accent-foreground))"
-              strokeWidth={2.5}
-              dot={{
-                r: 4,
-                fill: "hsl(var(--accent-foreground))",
-                stroke: "hsl(var(--card))",
-                strokeWidth: 2,
-              }}
-              activeDot={{ r: 6 }}
-            />
+            <Bar dataKey="gross" fill="hsl(var(--primary) / 0.35)" radius={[6, 6, 0, 0]} maxBarSize={40} />
+            <Line dataKey="net" type="monotone" stroke="hsl(var(--accent-foreground))" strokeWidth={2.5} dot={{ r: 4, fill: "hsl(var(--accent-foreground))", stroke: "hsl(var(--card))", strokeWidth: 2 }} activeDot={{ r: 6 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
