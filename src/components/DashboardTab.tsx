@@ -1,27 +1,26 @@
 import { useState, useMemo, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Target, Fuel, Utensils, Banknote, Plus, ChevronDown, Droplets, Wrench, MoreHorizontal, Wifi, UserCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, ChevronDown, Trash2, Banknote, Receipt, X } from "lucide-react";
 import EarningsChart from "./EarningsChart";
-import { DAYS, SHORT_DAYS } from "@/lib/models";
-import type { Day, Expenses, Week } from "@/lib/models";
-import { totalExpenses, netEarning, weekSummary, getWeekStart, getWeekKey, formatDate } from "@/lib/calculations";
-import { loadWeeks, saveWeeks, getWeek, loadSettings } from "@/lib/store";
+import { DAY_NAMES, SHORT_DAYS, PLATFORM_SUGGESTIONS, EXPENSE_CATEGORIES } from "@/lib/models";
+import type { Day, IncomeEntry, ExpenseEntry } from "@/lib/models";
+import { createIncomeEntry, createExpenseEntry } from "@/lib/models";
+import { dayTotalIncome, dayTotalExpenses, dayNetProfit, dayHasData, weekSummary, getWeekStart, getWeekKey, formatDate } from "@/lib/calculations";
+import { loadWeeks, getWeek, saveWeek, loadSettings, loadDriver, invalidateCache } from "@/lib/store";
 
 export default function DashboardTab() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
-  const [weeks, setWeeks] = useState(loadWeeks);
+  const [weekVersion, setWeekVersion] = useState(0); // triggers re-read
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const settings = loadSettings();
-
-  useEffect(() => {
-    saveWeeks(weeks);
-  }, [weeks]);
+  const driver = loadDriver();
 
   const weekKey = getWeekKey(currentWeekStart);
-  const week = getWeek(weeks, weekKey);
-  const weekData = week.days;
+  const week = useMemo(() => getWeek(weekKey), [weekKey, weekVersion]);
+  const summary = weekSummary(week);
+  const weekTarget = driver.default_weekly_target;
 
   const weekDates = useMemo(() => {
-    return DAYS.map((_, i) => {
+    return DAY_NAMES.map((_, i) => {
       const d = new Date(currentWeekStart);
       d.setDate(d.getDate() + i);
       return d;
@@ -29,27 +28,58 @@ export default function DashboardTab() {
   }, [currentWeekStart]);
 
   const weekEndDate = weekDates[6];
-  const summary = weekSummary(week);
-  const effectiveTarget = summary.totalTarget || settings.weeklyTarget;
 
-  function updateField(dayIndex: number, field: "target" | "gross" | "privateTrips", value: number) {
-    setWeeks((prev) => {
-      const w = getWeek(prev, weekKey);
-      const updatedDays = w.days.map((d, i) =>
-        i === dayIndex ? { ...d, [field]: value } : d
-      );
-      return { ...prev, [weekKey]: { ...w, days: updatedDays } };
-    });
+  function persist(updatedWeek: typeof week) {
+    saveWeek(updatedWeek);
+    setWeekVersion((v) => v + 1);
   }
 
-  function updateExpense(dayIndex: number, field: keyof Expenses, value: number) {
-    setWeeks((prev) => {
-      const w = getWeek(prev, weekKey);
-      const updatedDays = w.days.map((d, i) =>
-        i === dayIndex ? { ...d, expenses: { ...d.expenses, [field]: value } } : d
-      );
-      return { ...prev, [weekKey]: { ...w, days: updatedDays } };
-    });
+  // ─── Income entry mutations ───
+  function addIncome(dayIndex: number, platform: string) {
+    const day = week.days[dayIndex];
+    const entry = createIncomeEntry(day.id, { platform_name: platform });
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, income_entries: [...d.income_entries, entry] } : d
+    );
+    persist({ ...week, days: updatedDays });
+  }
+
+  function updateIncome(dayIndex: number, entryId: string, updates: Partial<IncomeEntry>) {
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, income_entries: d.income_entries.map((e) => e.id === entryId ? { ...e, ...updates } : e) } : d
+    );
+    persist({ ...week, days: updatedDays });
+  }
+
+  function removeIncome(dayIndex: number, entryId: string) {
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, income_entries: d.income_entries.filter((e) => e.id !== entryId) } : d
+    );
+    persist({ ...week, days: updatedDays });
+  }
+
+  // ─── Expense entry mutations ───
+  function addExpense(dayIndex: number, category: string) {
+    const day = week.days[dayIndex];
+    const entry = createExpenseEntry(day.id, { category });
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, expense_entries: [...d.expense_entries, entry] } : d
+    );
+    persist({ ...week, days: updatedDays });
+  }
+
+  function updateExpense(dayIndex: number, entryId: string, updates: Partial<ExpenseEntry>) {
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, expense_entries: d.expense_entries.map((e) => e.id === entryId ? { ...e, ...updates } : e) } : d
+    );
+    persist({ ...week, days: updatedDays });
+  }
+
+  function removeExpense(dayIndex: number, entryId: string) {
+    const updatedDays = week.days.map((d, i) =>
+      i === dayIndex ? { ...d, expense_entries: d.expense_entries.filter((e) => e.id !== entryId) } : d
+    );
+    persist({ ...week, days: updatedDays });
   }
 
   function navigateWeek(direction: -1 | 1) {
@@ -78,7 +108,7 @@ export default function DashboardTab() {
 
   return (
     <div className="space-y-5">
-      {/* Week Nav + New Week */}
+      {/* Week Nav */}
       <div className="flex items-center gap-3">
         <button onClick={() => navigateWeek(-1)} className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground hover:bg-muted transition-colors">
           <ChevronLeft className="h-4 w-4" />
@@ -99,19 +129,21 @@ export default function DashboardTab() {
       <div className="rounded-2xl bg-card p-4 space-y-4">
         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Weekly Summary</h2>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
-          <SummaryItem label="Gross Target" value={effectiveTarget} c={c} />
-          <SummaryItem label="Actual Gross" value={summary.totalGross} c={c} />
-          <SummaryItem label="Total Expenses" value={summary.totalExp} c={c} negative />
+          {weekTarget > 0 && <SummaryItem label="Weekly Target" value={weekTarget} c={c} />}
+          <SummaryItem label="Total Income" value={summary.totalIncome} c={c} />
+          <SummaryItem label="Total Expenses" value={summary.totalExpenses} c={c} negative />
           <SummaryItem label="Net Profit" value={summary.totalNet} c={c} highlight positive={summary.totalNet >= 0} />
         </div>
-        <div className="space-y-3 pt-3 border-t border-border">
-          <ProgressRow label="Gross Progress" current={summary.totalGross} target={effectiveTarget} />
-          <ProgressRow label="Profit Progress" current={summary.totalNet} target={effectiveTarget > 0 ? effectiveTarget - summary.totalExp : 0} />
-        </div>
+        {weekTarget > 0 && (
+          <div className="space-y-3 pt-3 border-t border-border">
+            <ProgressRow label="Income vs Target" current={summary.totalIncome} target={weekTarget} />
+            <ProgressRow label="Profit vs Target" current={summary.totalNet} target={weekTarget} />
+          </div>
+        )}
       </div>
 
       {/* Chart */}
-      <EarningsChart weekData={weekData} />
+      <EarningsChart week={week} />
 
       {/* Daily Breakdown */}
       <div className="rounded-2xl bg-card overflow-hidden">
@@ -119,13 +151,12 @@ export default function DashboardTab() {
           <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Daily Breakdown</h2>
         </div>
         <div className="divide-y divide-border">
-          {DAYS.map((day, i) => {
+          {DAY_NAMES.map((day, i) => {
             const isToday = weekDates[i].toDateString() === new Date().toDateString();
             const isExpanded = expandedDay === i;
-            const d = weekData[i];
-            const net = netEarning(d);
-            const exp = totalExpenses(d.expenses);
-            const hasData = d.gross > 0 || exp > 0 || d.target > 0;
+            const d = week.days[i];
+            const net = dayNetProfit(d);
+            const hasData = dayHasData(d);
 
             return (
               <div key={day}>
@@ -154,22 +185,17 @@ export default function DashboardTab() {
                   </div>
                 </button>
                 {isExpanded && (
-                  <div className="bg-secondary/30 px-4 py-4 space-y-3">
-                    <InputRow icon={<Target className="h-3.5 w-3.5" />} label="Daily Target" value={d.target || settings.dailyTarget} onChange={(v) => updateField(i, "target", v)} c={c} />
-                    <InputRow icon={<Banknote className="h-3.5 w-3.5" />} label="Actual Gross" value={d.gross} onChange={(v) => updateField(i, "gross", v)} c={c} />
-                    <InputRow icon={<UserCheck className="h-3.5 w-3.5" />} label="Private Trips" value={d.privateTrips} onChange={(v) => updateField(i, "privateTrips", v)} c={c} />
-                    <ExpenseSection day={d} dayIndex={i} updateExpense={updateExpense} c={c} />
-                    <div className="space-y-2 pt-2 border-t border-border">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground">Total Expenses</span>
-                        <span className="font-mono text-sm font-semibold text-destructive">{c} {exp.toFixed(2)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground">Net Profit</span>
-                        <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>{c} {net.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </div>
+                  <DayExpanded
+                    day={d}
+                    dayIndex={i}
+                    c={c}
+                    addIncome={addIncome}
+                    updateIncome={updateIncome}
+                    removeIncome={removeIncome}
+                    addExpense={addExpense}
+                    updateExpense={updateExpense}
+                    removeExpense={removeExpense}
+                  />
                 )}
               </div>
             );
@@ -178,9 +204,8 @@ export default function DashboardTab() {
         {/* Weekly Totals */}
         <div className="border-t border-primary/20 bg-primary/5 px-4 py-4 space-y-2">
           <h3 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">Weekly Totals</h3>
-          <TotalRow label="Gross" value={summary.totalGross} c={c} />
-          <TotalRow label="Private Trips" value={summary.totalPrivateTrips} c={c} />
-          <TotalRow label="Expenses" value={summary.totalExp} c={c} negative />
+          <TotalRow label="Income" value={summary.totalIncome} c={c} />
+          <TotalRow label="Expenses" value={summary.totalExpenses} c={c} negative />
           <div className="border-t border-primary/20 pt-2 mt-2">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-primary">Net Profit</span>
@@ -194,22 +219,165 @@ export default function DashboardTab() {
   );
 }
 
-// ─── Sub-components ───
+// ─── Day Expanded Panel ───
 
-function InputRow({ icon, label, value, onChange, c }: { icon: React.ReactNode; label: string; value: number; onChange: (v: number) => void; c: string }) {
+function DayExpanded({
+  day, dayIndex, c,
+  addIncome, updateIncome, removeIncome,
+  addExpense, updateExpense, removeExpense,
+}: {
+  day: Day; dayIndex: number; c: string;
+  addIncome: (i: number, platform: string) => void;
+  updateIncome: (i: number, id: string, u: Partial<IncomeEntry>) => void;
+  removeIncome: (i: number, id: string) => void;
+  addExpense: (i: number, category: string) => void;
+  updateExpense: (i: number, id: string, u: Partial<ExpenseEntry>) => void;
+  removeExpense: (i: number, id: string) => void;
+}) {
+  const income = dayTotalIncome(day);
+  const expenses = dayTotalExpenses(day);
+  const net = income - expenses;
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        {icon}
-        <span className="text-sm font-medium">{label}</span>
+    <div className="bg-secondary/30 px-4 py-4 space-y-4">
+      {/* Income Entries */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Banknote className="h-3.5 w-3.5" />
+            <span className="text-sm font-semibold">Income</span>
+          </div>
+          <span className="font-mono text-sm font-semibold text-foreground">{c} {income.toFixed(2)}</span>
+        </div>
+        {day.income_entries.map((entry) => (
+          <EntryRow
+            key={entry.id}
+            label={entry.platform_name}
+            amount={entry.amount}
+            notes={entry.notes}
+            c={c}
+            suggestions={PLATFORM_SUGGESTIONS as unknown as string[]}
+            onLabelChange={(v) => updateIncome(dayIndex, entry.id, { platform_name: v })}
+            onAmountChange={(v) => updateIncome(dayIndex, entry.id, { amount: v })}
+            onNotesChange={(v) => updateIncome(dayIndex, entry.id, { notes: v })}
+            onRemove={() => removeIncome(dayIndex, entry.id)}
+          />
+        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {PLATFORM_SUGGESTIONS.map((p) => (
+            <button key={p} onClick={() => addIncome(dayIndex, p)}
+              className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground hover:opacity-80 transition-colors">
+              + {p}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="relative">
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">{c}</span>
-        <input type="number" inputMode="decimal" min="0" step="0.01" value={value || ""} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} placeholder="0.00" className="w-full sm:w-36 rounded-xl border border-border bg-background py-3 pl-9 pr-4 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
+
+      {/* Expense Entries */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Receipt className="h-3.5 w-3.5" />
+            <span className="text-sm font-semibold">Expenses</span>
+          </div>
+          <span className={`font-mono text-sm font-semibold ${expenses > 0 ? "text-destructive" : "text-muted-foreground"}`}>{c} {expenses.toFixed(2)}</span>
+        </div>
+        {day.expense_entries.map((entry) => (
+          <EntryRow
+            key={entry.id}
+            label={entry.category}
+            amount={entry.amount}
+            notes={entry.notes}
+            c={c}
+            suggestions={EXPENSE_CATEGORIES as unknown as string[]}
+            onLabelChange={(v) => updateExpense(dayIndex, entry.id, { category: v })}
+            onAmountChange={(v) => updateExpense(dayIndex, entry.id, { amount: v })}
+            onNotesChange={(v) => updateExpense(dayIndex, entry.id, { notes: v })}
+            onRemove={() => removeExpense(dayIndex, entry.id)}
+          />
+        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {EXPENSE_CATEGORIES.map((cat) => (
+            <button key={cat} onClick={() => addExpense(dayIndex, cat)}
+              className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground hover:opacity-80 transition-colors">
+              + {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Daily Totals */}
+      <div className="space-y-2 pt-2 border-t border-border">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Total Income</span>
+          <span className="font-mono text-sm font-semibold text-foreground">{c} {income.toFixed(2)}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Total Expenses</span>
+          <span className="font-mono text-sm font-semibold text-destructive">{c} {expenses.toFixed(2)}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Net Profit</span>
+          <span className={`font-mono text-sm font-bold ${net >= 0 ? "text-primary" : "text-destructive"}`}>{c} {net.toFixed(2)}</span>
+        </div>
       </div>
     </div>
   );
 }
+
+// ─── Reusable Entry Row ───
+
+function EntryRow({
+  label, amount, notes, c, suggestions,
+  onLabelChange, onAmountChange, onNotesChange, onRemove,
+}: {
+  label: string; amount: number; notes: string; c: string;
+  suggestions: string[];
+  onLabelChange: (v: string) => void;
+  onAmountChange: (v: number) => void;
+  onNotesChange: (v: string) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={label}
+          onChange={(e) => onLabelChange(e.target.value)}
+          placeholder="Label"
+          list="suggestions"
+          className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+        />
+        <div className="relative flex-1">
+          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-mono">{c}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={amount || ""}
+            onChange={(e) => onAmountChange(parseFloat(e.target.value) || 0)}
+            placeholder="0.00"
+            className="w-full rounded-lg border border-border bg-background py-1.5 pl-7 pr-2 text-right font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+          />
+        </div>
+        <button onClick={onRemove} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <input
+        type="text"
+        value={notes}
+        onChange={(e) => onNotesChange(e.target.value)}
+        placeholder="Notes (optional)"
+        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+      />
+    </div>
+  );
+}
+
+// ─── Small sub-components ───
 
 function SummaryItem({ label, value, c, negative, highlight, positive }: { label: string; value: number; c: string; negative?: boolean; highlight?: boolean; positive?: boolean }) {
   return (
@@ -242,32 +410,6 @@ function TotalRow({ label, value, c, negative }: { label: string; value: number;
     <div className="flex items-center justify-between">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={`font-mono text-sm font-medium ${negative ? "text-destructive" : "text-foreground"}`}>{c} {value.toFixed(2)}</span>
-    </div>
-  );
-}
-
-function ExpenseSection({ day, dayIndex, updateExpense, c }: { day: Day; dayIndex: number; updateExpense: (i: number, f: keyof Expenses, v: number) => void; c: string }) {
-  const [open, setOpen] = useState(false);
-  const exp = totalExpenses(day.expenses);
-  return (
-    <div className="rounded-xl border border-border overflow-hidden">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-secondary/50">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-          <span className="text-sm font-medium">Expenses</span>
-        </div>
-        <span className={`font-mono text-sm font-semibold ${exp > 0 ? "text-destructive" : "text-muted-foreground"}`}>{c} {exp.toFixed(2)}</span>
-      </button>
-      {open && (
-        <div className="border-t border-border bg-secondary/20 px-3 py-3 space-y-3">
-          <InputRow icon={<Fuel className="h-3.5 w-3.5" />} label="Fuel" value={day.expenses.fuel} onChange={(v) => updateExpense(dayIndex, "fuel", v)} c={c} />
-          <InputRow icon={<Utensils className="h-3.5 w-3.5" />} label="Food" value={day.expenses.food} onChange={(v) => updateExpense(dayIndex, "food", v)} c={c} />
-          <InputRow icon={<Wifi className="h-3.5 w-3.5" />} label="Data" value={day.expenses.data} onChange={(v) => updateExpense(dayIndex, "data", v)} c={c} />
-          <InputRow icon={<Droplets className="h-3.5 w-3.5" />} label="Car Wash" value={day.expenses.carWash} onChange={(v) => updateExpense(dayIndex, "carWash", v)} c={c} />
-          <InputRow icon={<Wrench className="h-3.5 w-3.5" />} label="Maintenance" value={day.expenses.maintenance} onChange={(v) => updateExpense(dayIndex, "maintenance", v)} c={c} />
-          <InputRow icon={<MoreHorizontal className="h-3.5 w-3.5" />} label="Other" value={day.expenses.other} onChange={(v) => updateExpense(dayIndex, "other", v)} c={c} />
-        </div>
-      )}
     </div>
   );
 }
