@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Target, DollarSign, Database, Upload, Save } from "lucide-react";
+import { Target, DollarSign, Database, Upload, Save, User, Car, Smartphone } from "lucide-react";
 import { AppSettings, loadSettings, saveSettings, loadData } from "@/lib/earnings";
 import { backupJSON, restoreJSON, exportWeekCSV, exportWeekPDF } from "@/lib/exportUtils";
 import { toast } from "sonner";
@@ -25,8 +25,61 @@ export default function SettingsTab() {
     }
   }
 
+  const platforms = ["Uber", "Bolt", "InDrive", "Other"];
+
   return (
     <div className="space-y-5">
+      {/* Driver Profile */}
+      <Section title="Driver Profile">
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><User className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Driver Name</span>
+          </div>
+          <input
+            type="text"
+            value={settings.driverName}
+            onChange={(e) => update("driverName", e.target.value)}
+            placeholder="Your name"
+            className="w-40 rounded-xl border border-border bg-background py-3 px-4 text-right text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"
+          />
+        </div>
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><Car className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Vehicle Type</span>
+          </div>
+          <input
+            type="text"
+            value={settings.vehicleType}
+            onChange={(e) => update("vehicleType", e.target.value)}
+            placeholder="e.g. Sedan"
+            className="w-40 rounded-xl border border-border bg-background py-3 px-4 text-right text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"
+          />
+        </div>
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><Smartphone className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Platform</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 justify-end max-w-[200px]">
+            {platforms.map((p) => (
+              <button
+                key={p}
+                onClick={() => update("platform", p)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  settings.platform === p
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-secondary-foreground hover:opacity-80"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Section>
+
       {/* Targets */}
       <Section title="Profit Targets">
         <SettingInput icon={<Target className="h-4 w-4" />} label="Weekly Profit Target" value={settings.weeklyTarget} onChange={(v) => update("weeklyTarget", v)} c={settings.currency} />
