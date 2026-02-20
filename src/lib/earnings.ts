@@ -22,6 +22,19 @@ export const emptyDay = (): DayData => ({ target: 0, gross: 0, privateTrips: 0, 
 export const emptyWeek = (): DayData[] => Array.from({ length: 7 }, emptyDay);
 
 export const STORAGE_KEY = "driver-earnings-data";
+export const SETTINGS_KEY = "driver-earnings-settings";
+
+export interface AppSettings {
+  weeklyTarget: number;
+  dailyTarget: number;
+  currency: string;
+}
+
+export const defaultSettings: AppSettings = {
+  weeklyTarget: 0,
+  dailyTarget: 0,
+  currency: "R",
+};
 
 export function loadData(): Record<string, DayData[]> {
   try {
@@ -30,6 +43,26 @@ export function loadData(): Record<string, DayData[]> {
   } catch {
     return {};
   }
+}
+
+export function loadSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? { ...defaultSettings, ...JSON.parse(raw) } : defaultSettings;
+  } catch {
+    return defaultSettings;
+  }
+}
+
+export function saveSettings(s: AppSettings) {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+
+export function getWeekLabel(key: string): string {
+  const start = new Date(key + "T00:00:00");
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  return `${formatDate(start)} – ${formatDate(end)}, ${end.getFullYear()}`;
 }
 
 export function getWeekStart(date: Date): Date {
