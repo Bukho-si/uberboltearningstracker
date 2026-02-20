@@ -21,7 +21,7 @@ export default function EarningsChart({ weekData }: Props) {
       weekData.map((d, i) => ({
         day: SHORT_DAYS[i],
         gross: d.gross,
-        net: d.gross - totalExpenses(d),
+        net: d.gross + (d.privateTrips || 0) - totalExpenses(d),
       })),
     [weekData]
   );
