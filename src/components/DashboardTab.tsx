@@ -22,6 +22,7 @@ export default function DashboardTab() {
   const week = useMemo(() => getWeek(weekKey), [weekKey, weekVersion]);
   const summary = weekSummary(week);
   const weekTarget = driver.default_weekly_target;
+  const dailyTarget = driver.default_daily_target;
 
   // Check if signup prompt should show after data changes
   useEffect(() => {
@@ -186,10 +187,16 @@ export default function DashboardTab() {
                   </div>
                   <div className="text-right">
                     {hasData ? (
-                      <>
+                      <div>
                         <p className={`font-mono text-sm font-semibold ${net >= 0 ? "text-primary" : "text-destructive"}`}>{c} {net.toFixed(2)}</p>
-                        <p className="text-xs text-muted-foreground">net</p>
-                      </>
+                        {dailyTarget > 0 ? (
+                          <p className={`text-xs font-medium ${dayTotalIncome(d) >= dailyTarget ? "text-primary" : "text-muted-foreground"}`}>
+                            {((dayTotalIncome(d) / dailyTarget) * 100).toFixed(0)}% of target
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">net</p>
+                        )}
+                      </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">Tap to add</p>
                     )}

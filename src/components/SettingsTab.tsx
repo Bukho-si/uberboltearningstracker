@@ -117,6 +117,20 @@ export default function SettingsTab() {
               className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
           </div>
         </div>
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><Target className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Daily Target</span>
+          </div>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">{settings.currency}</span>
+            <input type="number" inputMode="decimal" min="0" step="0.01"
+              value={driver.default_daily_target || ""}
+              onChange={(e) => updateDriver("default_daily_target", parseFloat(e.target.value) || 0)}
+              placeholder="0.00"
+              className="w-32 rounded-xl border border-border bg-background py-3 pl-8 pr-3 text-right font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
+          </div>
+        </div>
       </Section>
 
       {/* Vehicle & Finance Setup */}
