@@ -2,11 +2,14 @@
 // Each interface maps 1:1 to a future database table.
 // IDs use crypto.randomUUID() locally; a backend would generate these server-side.
 
+export type VehicleType = "Rented" | "Finance" | "Own" | "N/A";
+
 export interface Driver {
   id: string;
   name: string;
   gig_type: string;           // e.g. "Ride-hailing", "Delivery", "Both"
   default_weekly_target: number;
+  vehicle_type: VehicleType;
   weekly_cashup: number;          // e.g. owner payout per week
   monthly_installment: number;    // vehicle finance per month
   insurance_monthly: number;      // insurance per month
@@ -56,6 +59,7 @@ export const createDriver = (partial?: Partial<Driver>): Driver => ({
   name: partial?.name ?? "",
   gig_type: partial?.gig_type ?? "",
   default_weekly_target: partial?.default_weekly_target ?? 0,
+  vehicle_type: partial?.vehicle_type ?? "N/A",
   weekly_cashup: partial?.weekly_cashup ?? 0,
   monthly_installment: partial?.monthly_installment ?? 0,
   insurance_monthly: partial?.insurance_monthly ?? 0,
@@ -113,3 +117,4 @@ export const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as c
 export const PLATFORM_SUGGESTIONS = ["Uber", "Bolt", "InDrive", "Private"] as const;
 export const EXPENSE_CATEGORIES = ["Fuel", "Food", "Data", "Car Wash", "Maintenance", "Other"] as const;
 export const GIG_TYPES = ["Ride-hailing", "Delivery", "Both", "Other"] as const;
+export const VEHICLE_TYPES: VehicleType[] = ["Rented", "Finance", "Own", "N/A"];

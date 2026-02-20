@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Target, Database, Upload, Save, User, Briefcase } from "lucide-react";
-import type { AppSettings, Driver } from "@/lib/models";
-import { GIG_TYPES } from "@/lib/models";
+import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown } from "lucide-react";
+import type { AppSettings, Driver, VehicleType } from "@/lib/models";
+import { GIG_TYPES, VEHICLE_TYPES } from "@/lib/models";
 import { loadSettings, saveSettings, loadDriver, saveDriver, loadWeeks, createBackup } from "@/lib/store";
 import { toast } from "sonner";
 
@@ -116,11 +116,41 @@ export default function SettingsTab() {
         </div>
       </Section>
 
-      {/* Fixed Costs */}
-      <Section title="Fixed Costs">
-        <CurrencyRow label="Weekly Cash-up" currency={settings.currency} value={driver.weekly_cashup} onChange={(v) => updateDriver("weekly_cashup", v)} />
-        <CurrencyRow label="Monthly Installment" currency={settings.currency} value={driver.monthly_installment} onChange={(v) => updateDriver("monthly_installment", v)} description="Vehicle finance (÷4.33 for weekly)" />
-        <CurrencyRow label="Monthly Insurance" currency={settings.currency} value={driver.insurance_monthly} onChange={(v) => updateDriver("insurance_monthly", v)} description="Insurance (÷4.33 for weekly)" />
+      {/* Vehicle & Finance Setup */}
+      <Section title="Vehicle & Finance Setup">
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground"><Car className="h-4 w-4" /></span>
+            <span className="text-sm font-medium">Vehicle Type</span>
+          </div>
+          <div className="relative">
+            <select
+              value={driver.vehicle_type}
+              onChange={(e) => updateDriver("vehicle_type", e.target.value as VehicleType)}
+              className="appearance-none rounded-xl border border-border bg-card text-foreground py-3 pl-4 pr-9 text-sm font-medium focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors cursor-pointer"
+            >
+              {VEHICLE_TYPES.map((v) => (
+                <option key={v} value={v} className="bg-card text-foreground">{v}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          </div>
+        </div>
+
+        {driver.vehicle_type === "Rented" && (
+          <CurrencyRow label="Weekly Cash-up" currency={settings.currency} value={driver.weekly_cashup} onChange={(v) => updateDriver("weekly_cashup", v)} description="Paid to vehicle owner weekly" />
+        )}
+
+        {driver.vehicle_type === "Finance" && (
+          <>
+            <CurrencyRow label="Monthly Installment" currency={settings.currency} value={driver.monthly_installment} onChange={(v) => updateDriver("monthly_installment", v)} description="Vehicle finance (÷4.33 for weekly)" />
+            <CurrencyRow label="Monthly Insurance" currency={settings.currency} value={driver.insurance_monthly} onChange={(v) => updateDriver("insurance_monthly", v)} description="Insurance (÷4.33 for weekly)" />
+          </>
+        )}
+
+        {driver.vehicle_type === "Own" && (
+          <CurrencyRow label="Monthly Insurance" currency={settings.currency} value={driver.insurance_monthly} onChange={(v) => updateDriver("insurance_monthly", v)} description="Insurance (÷4.33 for weekly)" />
+        )}
       </Section>
 
       {/* Currency */}
