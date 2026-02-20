@@ -325,3 +325,61 @@ export function restoreBackup(data: unknown): boolean {
 export function invalidateCache(): void {
   _cache = null;
 }
+
+// ─── Signup Prompt Logic ───
+
+const SIGNUP_PROMPT_KEY = "driver-app-signup-prompt";
+const USER_ID_KEY = "driver-app-user-id";
+
+interface SignupPromptState {
+  dismissed: boolean;
+  signedUp: boolean;
+}
+
+function getSignupPromptState(): SignupPromptState {
+  try {
+    const raw = localStorage.getItem(SIGNUP_PROMPT_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { dismissed: false, signedUp: false };
+}
+
+export function isSignedUp(): boolean {
+  return getSignupPromptState().signedUp || !!localStorage.getItem(USER_ID_KEY);
+}
+
+export function wasPromptDismissed(): boolean {
+  return getSignupPromptState().dismissed;
+}
+
+export function dismissSignupPrompt(): void {
+  const state = getSignupPromptState();
+  state.dismissed = true;
+  localStorage.setItem(SIGNUP_PROMPT_KEY, JSON.stringify(state));
+}
+
+export function markSignedUp(userId?: string): void {
+  const state = getSignupPromptState();
+  state.signedUp = true;
+  localStorage.setItem(SIGNUP_PROMPT_KEY, JSON.stringify(state));
+  if (userId) localStorage.setItem(USER_ID_KEY, userId);
+}
+
+export function getLoggedDaysCount(): number {
+  const store = loadStore();
+  let count = 0;
+  for (const week of Object.values(store.weeks)) {
+    for (const day of week.days) {
+      if (day.income_entries.length > 0 || day.expense_entries.length > 0) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+export function shouldShowSignupPrompt(): boolean {
+  if (isSignedUp()) return false;
+  if (wasPromptDismissed()) return false;
+  return getLoggedDaysCount() >= 2;
+}

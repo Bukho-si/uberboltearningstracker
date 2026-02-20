@@ -1,16 +1,18 @@
 import { useState, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Plus, ChevronDown, Trash2, Banknote, Receipt, X } from "lucide-react";
 import EarningsChart from "./EarningsChart";
+import SignupPromptModal from "./SignupPromptModal";
 import { DAY_NAMES, SHORT_DAYS, PLATFORM_SUGGESTIONS, EXPENSE_CATEGORIES } from "@/lib/models";
 import type { Day, IncomeEntry, ExpenseEntry } from "@/lib/models";
 import { createIncomeEntry, createExpenseEntry } from "@/lib/models";
 import { dayTotalIncome, dayTotalExpenses, dayNetProfit, dayHasData, weekSummary, getWeekStart, getWeekKey, formatDate } from "@/lib/calculations";
-import { loadWeeks, getWeek, saveWeek, loadSettings, loadDriver, invalidateCache } from "@/lib/store";
+import { loadWeeks, getWeek, saveWeek, loadSettings, loadDriver, invalidateCache, shouldShowSignupPrompt, dismissSignupPrompt } from "@/lib/store";
 
 export default function DashboardTab() {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [weekVersion, setWeekVersion] = useState(0); // triggers re-read
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  const [showSignupModal, setShowSignupModal] = useState(false);
   const settings = loadSettings();
   const driver = loadDriver();
 
@@ -18,6 +20,13 @@ export default function DashboardTab() {
   const week = useMemo(() => getWeek(weekKey), [weekKey, weekVersion]);
   const summary = weekSummary(week);
   const weekTarget = driver.default_weekly_target;
+
+  // Check if signup prompt should show after data changes
+  useEffect(() => {
+    if (shouldShowSignupPrompt()) {
+      setShowSignupModal(true);
+    }
+  }, [weekVersion]);
 
   const weekDates = useMemo(() => {
     return DAY_NAMES.map((_, i) => {
@@ -215,6 +224,18 @@ export default function DashboardTab() {
         </div>
       </div>
       <p className="text-center text-xs text-muted-foreground">{summary.activeDays} of 7 days logged</p>
+
+      <SignupPromptModal
+        open={showSignupModal}
+        onClose={() => {
+          dismissSignupPrompt();
+          setShowSignupModal(false);
+        }}
+        onSignup={() => {
+          setShowSignupModal(false);
+          // TODO: navigate to signup page when created
+        }}
+      />
     </div>
   );
 }
