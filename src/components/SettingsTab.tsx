@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus } from "lucide-react";
+import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus, Handshake, MessageSquare } from "lucide-react";
+import PartnershipForm from "./PartnershipForm";
 import type { AppSettings, Driver, VehicleType } from "@/lib/models";
 import { GIG_TYPES, VEHICLE_TYPES } from "@/lib/models";
 import { loadSettings, saveSettings, loadDriver, saveDriver, loadWeeks, createBackup, isSignedUp } from "@/lib/store";
@@ -9,12 +10,17 @@ import { toast } from "sonner";
 export default function SettingsTab() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const [driver, setDriver] = useState<Driver>(loadDriver);
+  const [showPartnerForm, setShowPartnerForm] = useState(false);
 
   useEffect(() => { saveSettings(settings); }, [settings]);
   useEffect(() => { saveDriver(driver); }, [driver]);
 
   function updateDriver<K extends keyof Driver>(key: K, value: Driver[K]) {
     setDriver((prev) => ({ ...prev, [key]: value }));
+  }
+
+  if (showPartnerForm) {
+    return <PartnershipForm onBack={() => setShowPartnerForm(false)} />;
   }
 
   async function handleBackup() {
@@ -193,6 +199,35 @@ export default function SettingsTab() {
       <Section title="Export Current Week">
         <ActionButton icon={<Save className="h-4 w-4" />} label="Export as CSV" description="Spreadsheet format" onClick={handleExportCSV} />
         <ActionButton icon={<Save className="h-4 w-4" />} label="Export as PDF" description="Printable report" onClick={handleExportPDF} />
+      </Section>
+
+      {/* Community & Partnerships */}
+      <Section title="Community & Partnerships">
+        <div className="py-3 space-y-3">
+          <div>
+            <p className="text-sm font-semibold text-foreground">Build With Us</p>
+            <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+              Are you building tools for drivers?{"\n"}Have a business idea?{"\n"}Want to advertise to drivers?
+            </p>
+            <p className="text-xs text-muted-foreground mt-1.5 italic">Let's collaborate.</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowPartnerForm(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background py-2.5 text-xs font-medium text-foreground hover:bg-secondary transition-colors"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Contact Us
+            </button>
+            <button
+              onClick={() => setShowPartnerForm(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            >
+              <Handshake className="h-3.5 w-3.5" />
+              Advertise With Us
+            </button>
+          </div>
+        </div>
       </Section>
 
       <p className="text-center text-xs text-muted-foreground pt-2">All data stored locally on this device</p>
