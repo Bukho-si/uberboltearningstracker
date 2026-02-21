@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus, Handshake, MessageSquare } from "lucide-react";
+import { Target, Database, Upload, Save, User, Briefcase, Car, ChevronDown, Phone, Mail, MapPin, Bell, UserPlus, Handshake, MessageSquare, ShieldCheck } from "lucide-react";
 import PartnershipForm from "./PartnershipForm";
 import type { AppSettings, Driver, VehicleType } from "@/lib/models";
 import { GIG_TYPES, VEHICLE_TYPES } from "@/lib/models";
@@ -11,6 +11,7 @@ export default function SettingsTab() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const [driver, setDriver] = useState<Driver>(loadDriver);
   const [showPartnerForm, setShowPartnerForm] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => { saveSettings(settings); }, [settings]);
   useEffect(() => { saveDriver(driver); }, [driver]);
@@ -228,6 +229,16 @@ export default function SettingsTab() {
             </button>
           </div>
         </div>
+      </Section>
+
+      {/* Admin Panel Link */}
+      <Section title="System">
+        <ActionButton 
+          icon={<ShieldCheck className="h-4 w-4" />} 
+          label="Admin Panel" 
+          description="Manage partnership enquiries" 
+          onClick={() => navigate("/admin")} 
+        />
       </Section>
 
       <p className="text-center text-xs text-muted-foreground pt-2">All data stored locally on this device</p>
