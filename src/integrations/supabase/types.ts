@@ -22,6 +22,7 @@ export type Database = {
           id: string
           message: string
           phone: string
+          status: string
           type: string
         }
         Insert: {
@@ -31,6 +32,7 @@ export type Database = {
           id?: string
           message: string
           phone: string
+          status?: string
           type: string
         }
         Update: {
@@ -40,6 +42,7 @@ export type Database = {
           id?: string
           message?: string
           phone?: string
+          status?: string
           type?: string
         }
         Relationships: []
