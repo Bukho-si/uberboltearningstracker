@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      partnership_enquiries: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          message: string
+          phone: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          message: string
+          phone: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          message?: string
+          phone?: string
+          type?: string
+        }
+        Relationships: []
+      }
       users: {
         Row: {
           city: string | null
